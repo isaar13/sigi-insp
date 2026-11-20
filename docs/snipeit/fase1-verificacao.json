@@ -1,0 +1,87 @@
+{
+  "created": [
+    "Administrador TI",
+    "Auditor",
+    "Consulta"
+  ],
+  "groups": {
+    "Administrador TI": {
+      "id": 1,
+      "name": "Administrador TI",
+      "members": 0
+    },
+    "Auditor": {
+      "id": 2,
+      "name": "Auditor",
+      "members": 0
+    },
+    "Consulta": {
+      "id": 3,
+      "name": "Consulta",
+      "members": 0
+    }
+  },
+  "checks": {
+    "Administrador TI": {
+      "group_id": 1,
+      "configured_permissions": 101,
+      "enabled_permissions": 100,
+      "native_permissions_verified": true,
+      "native_policy_verified": true,
+      "native_transformer_verified": true,
+      "forbidden_controller_operations_denied": [],
+      "native_history_access": true,
+      "native_audit_access": true,
+      "server_reports_access": true,
+      "encrypted_fields_access": true,
+      "superuser": false,
+      "persisted_test_account": false
+    },
+    "Auditor": {
+      "group_id": 2,
+      "configured_permissions": 101,
+      "enabled_permissions": 3,
+      "native_permissions_verified": true,
+      "native_policy_verified": true,
+      "native_transformer_verified": true,
+      "forbidden_controller_operations_denied": [
+        "edit",
+        "delete",
+        "checkout",
+        "checkin"
+      ],
+      "native_history_access": true,
+      "native_audit_access": true,
+      "server_reports_access": true,
+      "encrypted_fields_access": false,
+      "superuser": false,
+      "persisted_test_account": false
+    },
+    "Consulta": {
+      "group_id": 3,
+      "configured_permissions": 101,
+      "enabled_permissions": 1,
+      "native_permissions_verified": true,
+      "native_policy_verified": true,
+      "native_transformer_verified": true,
+      "forbidden_controller_operations_denied": [
+        "edit",
+        "delete",
+        "checkout",
+        "checkin"
+      ],
+      "native_history_access": true,
+      "native_audit_access": false,
+      "server_reports_access": false,
+      "encrypted_fields_access": false,
+      "superuser": false,
+      "persisted_test_account": false
+    }
+  },
+  "backup": "private_uploads/insp-config-backups/groups-before-fase1-20261120-152452-cb44c67d.json",
+  "existing_users_unchanged": true,
+  "asset_inventory_unchanged": true,
+  "memberships_unchanged": true,
+  "superadministrator_unchanged": true,
+  "configuration_only": true
+}

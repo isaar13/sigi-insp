@@ -1,0 +1,102 @@
+﻿Secção nativa;Permissão;Administrador TI;Auditor;Consulta
+Acessórios;accessories.checkin;Ligada;Desligada;Desligada
+Acessórios;accessories.checkout;Ligada;Desligada;Desligada
+Acessórios;accessories.create;Ligada;Desligada;Desligada
+Acessórios;accessories.delete;Ligada;Desligada;Desligada
+Acessórios;accessories.edit;Ligada;Desligada;Desligada
+Acessórios;accessories.files;Ligada;Desligada;Desligada
+Acessórios;accessories.view;Ligada;Desligada;Desligada
+Administração;admin;Ligada;Desligada;Desligada
+Artigos;assets.audit;Ligada;Ligada;Desligada
+Artigos;assets.checkin;Ligada;Desligada;Desligada
+Artigos;assets.checkout;Ligada;Desligada;Desligada
+Artigos;assets.create;Ligada;Desligada;Desligada
+Artigos;assets.delete;Ligada;Desligada;Desligada
+Artigos;assets.edit;Ligada;Desligada;Desligada
+Artigos;assets.files;Ligada;Desligada;Desligada
+Artigos;assets.view;Ligada;Ligada;Ligada
+Artigos;assets.view.encrypted_custom_fields;Ligada;Desligada;Desligada
+Conta própria;assets.view.requestable;Ligada;Desligada;Desligada
+Categorias;categories.create;Ligada;Desligada;Desligada
+Categorias;categories.delete;Ligada;Desligada;Desligada
+Categorias;categories.edit;Ligada;Desligada;Desligada
+Categorias;categories.view;Ligada;Desligada;Desligada
+Instituições / Empresas;companies.create;Ligada;Desligada;Desligada
+Instituições / Empresas;companies.delete;Ligada;Desligada;Desligada
+Instituições / Empresas;companies.edit;Ligada;Desligada;Desligada
+Instituições / Empresas;companies.files;Ligada;Desligada;Desligada
+Instituições / Empresas;companies.view;Ligada;Desligada;Desligada
+Componentes;components.checkin;Ligada;Desligada;Desligada
+Componentes;components.checkout;Ligada;Desligada;Desligada
+Componentes;components.create;Ligada;Desligada;Desligada
+Componentes;components.delete;Ligada;Desligada;Desligada
+Componentes;components.edit;Ligada;Desligada;Desligada
+Componentes;components.files;Ligada;Desligada;Desligada
+Componentes;components.view;Ligada;Desligada;Desligada
+Consumíveis;consumables.checkout;Ligada;Desligada;Desligada
+Consumíveis;consumables.create;Ligada;Desligada;Desligada
+Consumíveis;consumables.delete;Ligada;Desligada;Desligada
+Consumíveis;consumables.edit;Ligada;Desligada;Desligada
+Consumíveis;consumables.files;Ligada;Desligada;Desligada
+Consumíveis;consumables.view;Ligada;Desligada;Desligada
+Campos personalizados;customfields.create;Ligada;Desligada;Desligada
+Campos personalizados;customfields.delete;Ligada;Desligada;Desligada
+Campos personalizados;customfields.edit;Ligada;Desligada;Desligada
+Campos personalizados;customfields.view;Ligada;Desligada;Desligada
+Departamentos;departments.create;Ligada;Desligada;Desligada
+Departamentos;departments.delete;Ligada;Desligada;Desligada
+Departamentos;departments.edit;Ligada;Desligada;Desligada
+Departamentos;departments.files;Ligada;Desligada;Desligada
+Departamentos;departments.view;Ligada;Desligada;Desligada
+Depreciações;depreciations.create;Ligada;Desligada;Desligada
+Depreciações;depreciations.delete;Ligada;Desligada;Desligada
+Depreciações;depreciations.edit;Ligada;Desligada;Desligada
+Depreciações;depreciations.view;Ligada;Desligada;Desligada
+Importação;import;Ligada;Desligada;Desligada
+Conjuntos;kits.create;Ligada;Desligada;Desligada
+Conjuntos;kits.delete;Ligada;Desligada;Desligada
+Conjuntos;kits.edit;Ligada;Desligada;Desligada
+Conjuntos;kits.view;Ligada;Desligada;Desligada
+Licenças;licenses.checkin;Ligada;Desligada;Desligada
+Licenças;licenses.checkout;Ligada;Desligada;Desligada
+Licenças;licenses.create;Ligada;Desligada;Desligada
+Licenças;licenses.delete;Ligada;Desligada;Desligada
+Licenças;licenses.edit;Ligada;Desligada;Desligada
+Licenças;licenses.files;Ligada;Desligada;Desligada
+Licenças;licenses.keys;Ligada;Desligada;Desligada
+Licenças;licenses.view;Ligada;Desligada;Desligada
+Localizações;locations.create;Ligada;Desligada;Desligada
+Localizações;locations.delete;Ligada;Desligada;Desligada
+Localizações;locations.edit;Ligada;Desligada;Desligada
+Localizações;locations.files;Ligada;Desligada;Desligada
+Localizações;locations.view;Ligada;Desligada;Desligada
+Fabricantes;manufacturers.create;Ligada;Desligada;Desligada
+Fabricantes;manufacturers.delete;Ligada;Desligada;Desligada
+Fabricantes;manufacturers.edit;Ligada;Desligada;Desligada
+Fabricantes;manufacturers.view;Ligada;Desligada;Desligada
+Modelos;models.create;Ligada;Desligada;Desligada
+Modelos;models.delete;Ligada;Desligada;Desligada
+Modelos;models.edit;Ligada;Desligada;Desligada
+Modelos;models.files;Ligada;Desligada;Desligada
+Modelos;models.view;Ligada;Desligada;Desligada
+Relatórios;reports.view;Ligada;Ligada;Desligada
+Conta própria;self.api;Ligada;Desligada;Desligada
+Conta própria;self.checkout_assets;Ligada;Desligada;Desligada
+Conta própria;self.edit_location;Ligada;Desligada;Desligada
+Conta própria;self.two_factor;Ligada;Desligada;Desligada
+Conta própria;self.view_purchase_cost;Ligada;Desligada;Desligada
+Estados;statuslabels.create;Ligada;Desligada;Desligada
+Estados;statuslabels.delete;Ligada;Desligada;Desligada
+Estados;statuslabels.edit;Ligada;Desligada;Desligada
+Estados;statuslabels.view;Ligada;Desligada;Desligada
+Superadministrador;superuser;Desligada;Desligada;Desligada
+Fornecedores;suppliers.create;Ligada;Desligada;Desligada
+Fornecedores;suppliers.delete;Ligada;Desligada;Desligada
+Fornecedores;suppliers.edit;Ligada;Desligada;Desligada
+Fornecedores;suppliers.files;Ligada;Desligada;Desligada
+Fornecedores;suppliers.view;Ligada;Desligada;Desligada
+Utilizadores;users.create;Ligada;Desligada;Desligada
+Utilizadores;users.delete;Ligada;Desligada;Desligada
+Utilizadores;users.edit;Ligada;Desligada;Desligada
+Utilizadores;users.files;Ligada;Desligada;Desligada
+Utilizadores;users.view;Ligada;Desligada;Desligada

@@ -1,0 +1,724 @@
+{
+  "schema_version": 1,
+  "source": "Snipe-IT instalado em 10.72.48.52:8000",
+  "scope": "Apenas grupos nativos; nenhuma atribuição de utilizadores ou alteração do superadministrador.",
+  "disabled_value": 0,
+  "user_inheritance": "Permissões individuais em Herdar (0), uma única associação de grupo por conta de teste.",
+  "permissions_catalog": {
+    "superuser": {
+      "section": "Superuser",
+      "display": true
+    },
+    "admin": {
+      "section": "Admin",
+      "display": true
+    },
+    "import": {
+      "section": "Import",
+      "display": true
+    },
+    "reports.view": {
+      "section": "Reports",
+      "display": true
+    },
+    "assets.view": {
+      "section": "Assets",
+      "display": true
+    },
+    "assets.create": {
+      "section": "Assets",
+      "display": true
+    },
+    "assets.edit": {
+      "section": "Assets",
+      "display": true
+    },
+    "assets.delete": {
+      "section": "Assets",
+      "display": true
+    },
+    "assets.checkout": {
+      "section": "Assets",
+      "display": true
+    },
+    "assets.checkin": {
+      "section": "Assets",
+      "display": true
+    },
+    "assets.audit": {
+      "section": "Assets",
+      "display": true
+    },
+    "assets.view.encrypted_custom_fields": {
+      "section": "Assets",
+      "display": true
+    },
+    "assets.files": {
+      "section": "Assets",
+      "display": true
+    },
+    "accessories.view": {
+      "section": "Accessories",
+      "display": true
+    },
+    "accessories.create": {
+      "section": "Accessories",
+      "display": true
+    },
+    "accessories.edit": {
+      "section": "Accessories",
+      "display": true
+    },
+    "accessories.delete": {
+      "section": "Accessories",
+      "display": true
+    },
+    "accessories.checkout": {
+      "section": "Accessories",
+      "display": true
+    },
+    "accessories.checkin": {
+      "section": "Accessories",
+      "display": true
+    },
+    "accessories.files": {
+      "section": "Accessories",
+      "display": true
+    },
+    "consumables.view": {
+      "section": "Consumables",
+      "display": true
+    },
+    "consumables.create": {
+      "section": "Consumables",
+      "display": true
+    },
+    "consumables.edit": {
+      "section": "Consumables",
+      "display": true
+    },
+    "consumables.delete": {
+      "section": "Consumables",
+      "display": true
+    },
+    "consumables.checkout": {
+      "section": "Consumables",
+      "display": true
+    },
+    "consumables.files": {
+      "section": "Consumables",
+      "display": true
+    },
+    "licenses.view": {
+      "section": "Licenses",
+      "display": true
+    },
+    "licenses.create": {
+      "section": "Licenses",
+      "display": true
+    },
+    "licenses.edit": {
+      "section": "Licenses",
+      "display": true
+    },
+    "licenses.delete": {
+      "section": "Licenses",
+      "display": true
+    },
+    "licenses.checkout": {
+      "section": "Licenses",
+      "display": true
+    },
+    "licenses.checkin": {
+      "section": "Licenses",
+      "display": true
+    },
+    "licenses.keys": {
+      "section": "Licenses",
+      "display": true
+    },
+    "licenses.files": {
+      "section": "Licenses",
+      "display": true
+    },
+    "components.view": {
+      "section": "Components",
+      "display": true
+    },
+    "components.create": {
+      "section": "Components",
+      "display": true
+    },
+    "components.edit": {
+      "section": "Components",
+      "display": true
+    },
+    "components.delete": {
+      "section": "Components",
+      "display": true
+    },
+    "components.checkout": {
+      "section": "Components",
+      "display": true
+    },
+    "components.checkin": {
+      "section": "Components",
+      "display": true
+    },
+    "components.files": {
+      "section": "Components",
+      "display": true
+    },
+    "kits.view": {
+      "section": "Kits",
+      "display": true
+    },
+    "kits.create": {
+      "section": "Kits",
+      "display": true
+    },
+    "kits.edit": {
+      "section": "Kits",
+      "display": true
+    },
+    "kits.delete": {
+      "section": "Kits",
+      "display": true
+    },
+    "users.view": {
+      "section": "Users",
+      "display": true
+    },
+    "users.create": {
+      "section": "Users",
+      "display": true
+    },
+    "users.edit": {
+      "section": "Users",
+      "display": true
+    },
+    "users.delete": {
+      "section": "Users",
+      "display": true
+    },
+    "users.files": {
+      "section": "Users",
+      "display": true
+    },
+    "models.view": {
+      "section": "Models",
+      "display": true
+    },
+    "models.create": {
+      "section": "Models",
+      "display": true
+    },
+    "models.edit": {
+      "section": "Models",
+      "display": true
+    },
+    "models.delete": {
+      "section": "Models",
+      "display": true
+    },
+    "models.files": {
+      "section": "Models",
+      "display": true
+    },
+    "categories.view": {
+      "section": "Categories",
+      "display": true
+    },
+    "categories.create": {
+      "section": "Categories",
+      "display": true
+    },
+    "categories.edit": {
+      "section": "Categories",
+      "display": true
+    },
+    "categories.delete": {
+      "section": "Categories",
+      "display": true
+    },
+    "departments.view": {
+      "section": "Departments",
+      "display": true
+    },
+    "departments.create": {
+      "section": "Departments",
+      "display": true
+    },
+    "departments.edit": {
+      "section": "Departments",
+      "display": true
+    },
+    "departments.delete": {
+      "section": "Departments",
+      "display": true
+    },
+    "departments.files": {
+      "section": "Departments",
+      "display": true
+    },
+    "statuslabels.view": {
+      "section": "Status Labels",
+      "display": true
+    },
+    "statuslabels.create": {
+      "section": "Status Labels",
+      "display": true
+    },
+    "statuslabels.edit": {
+      "section": "Status Labels",
+      "display": true
+    },
+    "statuslabels.delete": {
+      "section": "Status Labels",
+      "display": true
+    },
+    "customfields.view": {
+      "section": "Custom Fields",
+      "display": true
+    },
+    "customfields.create": {
+      "section": "Custom Fields",
+      "display": true
+    },
+    "customfields.edit": {
+      "section": "Custom Fields",
+      "display": true
+    },
+    "customfields.delete": {
+      "section": "Custom Fields",
+      "display": true
+    },
+    "suppliers.view": {
+      "section": "Suppliers",
+      "display": true
+    },
+    "suppliers.create": {
+      "section": "Suppliers",
+      "display": true
+    },
+    "suppliers.edit": {
+      "section": "Suppliers",
+      "display": true
+    },
+    "suppliers.delete": {
+      "section": "Suppliers",
+      "display": true
+    },
+    "suppliers.files": {
+      "section": "Suppliers",
+      "display": true
+    },
+    "manufacturers.view": {
+      "section": "Manufacturers",
+      "display": true
+    },
+    "manufacturers.create": {
+      "section": "Manufacturers",
+      "display": true
+    },
+    "manufacturers.edit": {
+      "section": "Manufacturers",
+      "display": true
+    },
+    "manufacturers.delete": {
+      "section": "Manufacturers",
+      "display": true
+    },
+    "depreciations.view": {
+      "section": "Depreciations",
+      "display": true
+    },
+    "depreciations.create": {
+      "section": "Depreciations",
+      "display": true
+    },
+    "depreciations.edit": {
+      "section": "Depreciations",
+      "display": true
+    },
+    "depreciations.delete": {
+      "section": "Depreciations",
+      "display": true
+    },
+    "locations.view": {
+      "section": "Locations",
+      "display": true
+    },
+    "locations.create": {
+      "section": "Locations",
+      "display": true
+    },
+    "locations.edit": {
+      "section": "Locations",
+      "display": true
+    },
+    "locations.delete": {
+      "section": "Locations",
+      "display": true
+    },
+    "locations.files": {
+      "section": "Locations",
+      "display": true
+    },
+    "companies.view": {
+      "section": "Companies",
+      "display": true
+    },
+    "companies.create": {
+      "section": "Companies",
+      "display": true
+    },
+    "companies.edit": {
+      "section": "Companies",
+      "display": true
+    },
+    "companies.delete": {
+      "section": "Companies",
+      "display": true
+    },
+    "companies.files": {
+      "section": "Companies",
+      "display": true
+    },
+    "self.two_factor": {
+      "section": "User (Self) Accounts",
+      "display": true
+    },
+    "self.api": {
+      "section": "User (Self) Accounts",
+      "display": true
+    },
+    "self.edit_location": {
+      "section": "User (Self) Accounts",
+      "display": true
+    },
+    "self.checkout_assets": {
+      "section": "User (Self) Accounts",
+      "display": true
+    },
+    "self.view_purchase_cost": {
+      "section": "User (Self) Accounts",
+      "display": true
+    },
+    "assets.view.requestable": {
+      "section": "User (Self) Accounts",
+      "display": true
+    }
+  },
+  "groups": {
+    "Administrador TI": {
+      "accessories.checkin": 1,
+      "accessories.checkout": 1,
+      "accessories.create": 1,
+      "accessories.delete": 1,
+      "accessories.edit": 1,
+      "accessories.files": 1,
+      "accessories.view": 1,
+      "admin": 1,
+      "assets.audit": 1,
+      "assets.checkin": 1,
+      "assets.checkout": 1,
+      "assets.create": 1,
+      "assets.delete": 1,
+      "assets.edit": 1,
+      "assets.files": 1,
+      "assets.view": 1,
+      "assets.view.encrypted_custom_fields": 1,
+      "assets.view.requestable": 1,
+      "categories.create": 1,
+      "categories.delete": 1,
+      "categories.edit": 1,
+      "categories.view": 1,
+      "companies.create": 1,
+      "companies.delete": 1,
+      "companies.edit": 1,
+      "companies.files": 1,
+      "companies.view": 1,
+      "components.checkin": 1,
+      "components.checkout": 1,
+      "components.create": 1,
+      "components.delete": 1,
+      "components.edit": 1,
+      "components.files": 1,
+      "components.view": 1,
+      "consumables.checkout": 1,
+      "consumables.create": 1,
+      "consumables.delete": 1,
+      "consumables.edit": 1,
+      "consumables.files": 1,
+      "consumables.view": 1,
+      "customfields.create": 1,
+      "customfields.delete": 1,
+      "customfields.edit": 1,
+      "customfields.view": 1,
+      "departments.create": 1,
+      "departments.delete": 1,
+      "departments.edit": 1,
+      "departments.files": 1,
+      "departments.view": 1,
+      "depreciations.create": 1,
+      "depreciations.delete": 1,
+      "depreciations.edit": 1,
+      "depreciations.view": 1,
+      "import": 1,
+      "kits.create": 1,
+      "kits.delete": 1,
+      "kits.edit": 1,
+      "kits.view": 1,
+      "licenses.checkin": 1,
+      "licenses.checkout": 1,
+      "licenses.create": 1,
+      "licenses.delete": 1,
+      "licenses.edit": 1,
+      "licenses.files": 1,
+      "licenses.keys": 1,
+      "licenses.view": 1,
+      "locations.create": 1,
+      "locations.delete": 1,
+      "locations.edit": 1,
+      "locations.files": 1,
+      "locations.view": 1,
+      "manufacturers.create": 1,
+      "manufacturers.delete": 1,
+      "manufacturers.edit": 1,
+      "manufacturers.view": 1,
+      "models.create": 1,
+      "models.delete": 1,
+      "models.edit": 1,
+      "models.files": 1,
+      "models.view": 1,
+      "reports.view": 1,
+      "self.api": 1,
+      "self.checkout_assets": 1,
+      "self.edit_location": 1,
+      "self.two_factor": 1,
+      "self.view_purchase_cost": 1,
+      "statuslabels.create": 1,
+      "statuslabels.delete": 1,
+      "statuslabels.edit": 1,
+      "statuslabels.view": 1,
+      "superuser": 0,
+      "suppliers.create": 1,
+      "suppliers.delete": 1,
+      "suppliers.edit": 1,
+      "suppliers.files": 1,
+      "suppliers.view": 1,
+      "users.create": 1,
+      "users.delete": 1,
+      "users.edit": 1,
+      "users.files": 1,
+      "users.view": 1
+    },
+    "Auditor": {
+      "accessories.checkin": 0,
+      "accessories.checkout": 0,
+      "accessories.create": 0,
+      "accessories.delete": 0,
+      "accessories.edit": 0,
+      "accessories.files": 0,
+      "accessories.view": 0,
+      "admin": 0,
+      "assets.audit": 1,
+      "assets.checkin": 0,
+      "assets.checkout": 0,
+      "assets.create": 0,
+      "assets.delete": 0,
+      "assets.edit": 0,
+      "assets.files": 0,
+      "assets.view": 1,
+      "assets.view.encrypted_custom_fields": 0,
+      "assets.view.requestable": 0,
+      "categories.create": 0,
+      "categories.delete": 0,
+      "categories.edit": 0,
+      "categories.view": 0,
+      "companies.create": 0,
+      "companies.delete": 0,
+      "companies.edit": 0,
+      "companies.files": 0,
+      "companies.view": 0,
+      "components.checkin": 0,
+      "components.checkout": 0,
+      "components.create": 0,
+      "components.delete": 0,
+      "components.edit": 0,
+      "components.files": 0,
+      "components.view": 0,
+      "consumables.checkout": 0,
+      "consumables.create": 0,
+      "consumables.delete": 0,
+      "consumables.edit": 0,
+      "consumables.files": 0,
+      "consumables.view": 0,
+      "customfields.create": 0,
+      "customfields.delete": 0,
+      "customfields.edit": 0,
+      "customfields.view": 0,
+      "departments.create": 0,
+      "departments.delete": 0,
+      "departments.edit": 0,
+      "departments.files": 0,
+      "departments.view": 0,
+      "depreciations.create": 0,
+      "depreciations.delete": 0,
+      "depreciations.edit": 0,
+      "depreciations.view": 0,
+      "import": 0,
+      "kits.create": 0,
+      "kits.delete": 0,
+      "kits.edit": 0,
+      "kits.view": 0,
+      "licenses.checkin": 0,
+      "licenses.checkout": 0,
+      "licenses.create": 0,
+      "licenses.delete": 0,
+      "licenses.edit": 0,
+      "licenses.files": 0,
+      "licenses.keys": 0,
+      "licenses.view": 0,
+      "locations.create": 0,
+      "locations.delete": 0,
+      "locations.edit": 0,
+      "locations.files": 0,
+      "locations.view": 0,
+      "manufacturers.create": 0,
+      "manufacturers.delete": 0,
+      "manufacturers.edit": 0,
+      "manufacturers.view": 0,
+      "models.create": 0,
+      "models.delete": 0,
+      "models.edit": 0,
+      "models.files": 0,
+      "models.view": 0,
+      "reports.view": 1,
+      "self.api": 0,
+      "self.checkout_assets": 0,
+      "self.edit_location": 0,
+      "self.two_factor": 0,
+      "self.view_purchase_cost": 0,
+      "statuslabels.create": 0,
+      "statuslabels.delete": 0,
+      "statuslabels.edit": 0,
+      "statuslabels.view": 0,
+      "superuser": 0,
+      "suppliers.create": 0,
+      "suppliers.delete": 0,
+      "suppliers.edit": 0,
+      "suppliers.files": 0,
+      "suppliers.view": 0,
+      "users.create": 0,
+      "users.delete": 0,
+      "users.edit": 0,
+      "users.files": 0,
+      "users.view": 0
+    },
+    "Consulta": {
+      "accessories.checkin": 0,
+      "accessories.checkout": 0,
+      "accessories.create": 0,
+      "accessories.delete": 0,
+      "accessories.edit": 0,
+      "accessories.files": 0,
+      "accessories.view": 0,
+      "admin": 0,
+      "assets.audit": 0,
+      "assets.checkin": 0,
+      "assets.checkout": 0,
+      "assets.create": 0,
+      "assets.delete": 0,
+      "assets.edit": 0,
+      "assets.files": 0,
+      "assets.view": 1,
+      "assets.view.encrypted_custom_fields": 0,
+      "assets.view.requestable": 0,
+      "categories.create": 0,
+      "categories.delete": 0,
+      "categories.edit": 0,
+      "categories.view": 0,
+      "companies.create": 0,
+      "companies.delete": 0,
+      "companies.edit": 0,
+      "companies.files": 0,
+      "companies.view": 0,
+      "components.checkin": 0,
+      "components.checkout": 0,
+      "components.create": 0,
+      "components.delete": 0,
+      "components.edit": 0,
+      "components.files": 0,
+      "components.view": 0,
+      "consumables.checkout": 0,
+      "consumables.create": 0,
+      "consumables.delete": 0,
+      "consumables.edit": 0,
+      "consumables.files": 0,
+      "consumables.view": 0,
+      "customfields.create": 0,
+      "customfields.delete": 0,
+      "customfields.edit": 0,
+      "customfields.view": 0,
+      "departments.create": 0,
+      "departments.delete": 0,
+      "departments.edit": 0,
+      "departments.files": 0,
+      "departments.view": 0,
+      "depreciations.create": 0,
+      "depreciations.delete": 0,
+      "depreciations.edit": 0,
+      "depreciations.view": 0,
+      "import": 0,
+      "kits.create": 0,
+      "kits.delete": 0,
+      "kits.edit": 0,
+      "kits.view": 0,
+      "licenses.checkin": 0,
+      "licenses.checkout": 0,
+      "licenses.create": 0,
+      "licenses.delete": 0,
+      "licenses.edit": 0,
+      "licenses.files": 0,
+      "licenses.keys": 0,
+      "licenses.view": 0,
+      "locations.create": 0,
+      "locations.delete": 0,
+      "locations.edit": 0,
+      "locations.files": 0,
+      "locations.view": 0,
+      "manufacturers.create": 0,
+      "manufacturers.delete": 0,
+      "manufacturers.edit": 0,
+      "manufacturers.view": 0,
+      "models.create": 0,
+      "models.delete": 0,
+      "models.edit": 0,
+      "models.files": 0,
+      "models.view": 0,
+      "reports.view": 0,
+      "self.api": 0,
+      "self.checkout_assets": 0,
+      "self.edit_location": 0,
+      "self.two_factor": 0,
+      "self.view_purchase_cost": 0,
+      "statuslabels.create": 0,
+      "statuslabels.delete": 0,
+      "statuslabels.edit": 0,
+      "statuslabels.view": 0,
+      "superuser": 0,
+      "suppliers.create": 0,
+      "suppliers.delete": 0,
+      "suppliers.edit": 0,
+      "suppliers.files": 0,
+      "suppliers.view": 0,
+      "users.create": 0,
+      "users.delete": 0,
+      "users.edit": 0,
+      "users.files": 0,
+      "users.view": 0
+    }
+  }
+}

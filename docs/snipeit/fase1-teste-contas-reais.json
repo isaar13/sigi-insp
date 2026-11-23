@@ -1,0 +1,126 @@
+{
+  "date": "2026-11-23",
+  "host": "10.72.48.52",
+  "run": "1995449c",
+  "passed": true,
+  "browser": {
+    "roles": [
+      {
+        "role": "Administrador TI",
+        "account_id": 95,
+        "login": true,
+        "rows_checked": 129,
+        "enabled_mutating_controls": 640,
+        "disabled_native_controls": 0,
+        "readonly_action_flags_verified": false,
+        "statuses": {
+          "detail": 200,
+          "history": 200,
+          "reports": 200,
+          "edit": 200,
+          "checkout": 200,
+          "checkin": 302,
+          "audit": 200,
+          "groups": 403
+        },
+        "local_csv": {
+          "downloaded": true,
+          "bytes": 27702,
+          "sha256": "169ff103b0d8f53bbf79a58641533274d8e08589a6e4085a31a034c4d3c1b11b"
+        },
+        "blocked_background_requests": 1,
+        "inventory_writes": 0
+      },
+      {
+        "role": "Auditor",
+        "account_id": 96,
+        "login": true,
+        "rows_checked": 129,
+        "enabled_mutating_controls": 0,
+        "disabled_native_controls": 129,
+        "readonly_action_flags_verified": true,
+        "statuses": {
+          "detail": 200,
+          "history": 200,
+          "reports": 200,
+          "edit": 403,
+          "checkout": 403,
+          "checkin": 403,
+          "audit": 200,
+          "groups": 403
+        },
+        "local_csv": {
+          "downloaded": true,
+          "bytes": 26212,
+          "sha256": "1b9885b92ad5c11ba26aa37baede9abfa70b0e107d83f798a6e2f6e96346801b"
+        },
+        "blocked_background_requests": 0,
+        "inventory_writes": 0
+      },
+      {
+        "role": "Consulta",
+        "account_id": 97,
+        "login": true,
+        "rows_checked": 129,
+        "enabled_mutating_controls": 0,
+        "disabled_native_controls": 129,
+        "readonly_action_flags_verified": true,
+        "statuses": {
+          "detail": 200,
+          "history": 200,
+          "reports": 403,
+          "edit": 403,
+          "checkout": 403,
+          "checkin": 403,
+          "audit": 403,
+          "groups": 403
+        },
+        "local_csv": {
+          "downloaded": true,
+          "bytes": 26212,
+          "sha256": "1b9885b92ad5c11ba26aa37baede9abfa70b0e107d83f798a6e2f6e96346801b"
+        },
+        "blocked_background_requests": 0,
+        "inventory_writes": 0
+      }
+    ],
+    "real_movements_submitted": false
+  },
+  "cleanup": {
+    "accounts": [
+      {
+        "id": 95,
+        "role": "Administrador TI",
+        "active": false,
+        "effective_admin": false,
+        "effective_superuser": false,
+        "effective_assets_view": false
+      },
+      {
+        "id": 96,
+        "role": "Auditor",
+        "active": false,
+        "effective_admin": false,
+        "effective_superuser": false,
+        "effective_assets_view": false
+      },
+      {
+        "id": 97,
+        "role": "Consulta",
+        "active": false,
+        "effective_admin": false,
+        "effective_superuser": false,
+        "effective_assets_view": false
+      }
+    ],
+    "passwords_rotated": true,
+    "remember_tokens_cleared": true,
+    "unchanged": {
+      "users": true,
+      "assets": true,
+      "superadministrator": true,
+      "memberships": true,
+      "groups": true
+    }
+  }
+}

@@ -2,12 +2,12 @@ INSP — Fase 1 revista: grupos e permissões nativas
 20/11/2026
 
 ÂMBITO E MATRIZ
-Consultar snipeit-fase1-matriz.csv para as 101 permissões únicas, uma por linha, e snipeit-fase1-perfis-nativos.json para os valores efetivos gravados nos grupos.
+Consultar fase1-matriz-permissoes.csv para as 101 permissões únicas, uma por linha, e ../../config/snipeit/fase1-perfis-nativos.json para os valores efetivos gravados nos grupos.
 Ligada = 1. Desligada = 0. O grupo não atribui esse direito; outro grupo ou uma permissão individual pode concedê-lo. Usar um único grupo e permissões individuais em Herdar para testar a matriz isoladamente.
 Administrador TI: todas as permissões nativas ligadas, EXCETO superuser. Administração operacional (admin) ligada; não equivale a superadministrador nem substitui a conta existente.
 Auditor: assets.view, assets.audit e reports.view ligadas; todas as restantes desligadas.
 Consulta: apenas assets.view ligada; todas as restantes desligadas.
-Os grupos não têm membros atribuídos automaticamente. O superadministrador e a conta técnica insp-portal-consulta não são alterados. A conta técnica já tem permissões individuais explícitas e não serve para testar herança de um grupo novo.
+Na configuração inicial não foram atribuídos membros automaticamente. No ensaio de 23/11/2026 foi usada uma conta temporária por grupo; as três estão desativadas e com permissões explicitamente negadas. O superadministrador e a conta técnica insp-portal-consulta não são alterados. A conta técnica já tem permissões individuais explícitas e não serve para testar herança de um grupo novo.
 
 LIMITES NATIVOS CONFIRMADOS — NÃO IMPLEMENTADOS CONTORNOS
 1. Histórico: a policy nativa autoriza history através de view. Consulta também pode ver o histórico do artigo. Não existe uma permissão assets.history separada no catálogo instalado.
@@ -18,7 +18,7 @@ LIMITES NATIVOS CONFIRMADOS — NÃO IMPLEMENTADOS CONTORNOS
 6. As traduções existentes e os nomes dos estados não foram alterados.
 
 PREPARAR UMA CONTA POR GRUPO PARA TESTES MANUAIS
-A preparação manual de contas evita criar um segundo administrador ativo sem necessidade operacional. As verificações automáticas usam três identidades de teste em memória, uma por grupo, sem criar utilizadores ou alterar contas existentes.
+A verificação inicial de 20/11 usou três identidades em memória. O ensaio adicional de 23/11 usou as contas temporárias 95 (TI), 96 (Auditor) e 97 (Consulta), já registadas exclusivamente para testes. Não é necessário criar mais contas para repetir esse ensaio. As instruções A–E abaixo servem de alternativa manual para um ambiente de teste.
 A. Entrar com o superadministrador existente. Não editar as suas permissões nem os seus grupos.
 B. Em Administração > Grupos, confirmar os grupos Administrador TI, Auditor e Consulta e comparar a matriz CSV.
 C. Criar três contas temporárias através da administração nativa: teste-insp-ti, teste-insp-auditor e teste-insp-consulta. Se os nomes já existirem, usar outros novos; não reutilizar a conta de integração.
@@ -34,7 +34,7 @@ ROTEIRO — ADMINISTRADOR TI
 
 ROTEIRO — AUDITOR
 1. Entrar como teste-insp-auditor. Abrir /hardware, o detalhe e o separador Histórico de um artigo.
-2. Confirmar ausência de Alocar/Devolver, Editar, Clonar e Apagar, usando os mecanismos existentes.
+2. Confirmar que Alocar/Devolver, Editar, Clonar e Apagar não estão ativos. O formatter nativo pode manter ícones de apagar desativados, sem ligação executável.
 3. Tentar abrir diretamente /hardware/create e as URLs de edição, alocação, devolução e clonagem copiadas da sessão TI. A operação deve ser recusada pela policy; não basta o botão estar oculto.
 4. Confirmar acesso aos relatórios e exportação CSV. Guardar um relatório de teste com etiqueta, série, responsável, local, última auditoria e estado usando os modelos nativos.
 5. Confirmar que campos encriptados não são apresentados em texto simples e que chaves de licenças não são acessíveis. A exportação nativa pode devolver um valor cifrado se o campo protegido for pedido; isso não corresponde a um direito de decifrar.
@@ -42,7 +42,7 @@ ROTEIRO — AUDITOR
 
 ROTEIRO — CONSULTA
 1. Entrar como teste-insp-consulta. Confirmar leitura da lista e dos detalhes de artigos.
-2. Confirmar ausência de Alocar/Devolver, Editar, Clonar, Apagar e Auditoria.
+2. Confirmar que Alocar/Devolver, Editar, Clonar, Apagar e Auditoria não estão ativos. Podem existir ícones de apagar desativados, sem ligação executável.
 3. Repetir os acessos diretos aos formulários proibidos e confirmar recusa.
 4. Confirmar que relatórios do servidor estão bloqueados (reports.view desligada).
 5. Registar os limites nativos esperados: histórico do artigo e exportação local da tabela podem continuar disponíveis. A configuração de grupos não oferece bloqueios independentes para essas funções nesta versão.
@@ -52,3 +52,17 @@ ENCERRAMENTO
 Desativar as três contas temporárias quando a validação terminar, ou remover a associação administrativa temporária da conta TI de teste. Não eliminar ativos nem o histórico.
 Se o resultado diferir da matriz, verificar primeiro permissões individuais, grupos adicionais, âmbito da empresa e se a sessão foi iniciada de novo.
 O roteiro documenta capacidades nativas; não afirma que a separação estrita Consulta-sem-histórico/exportação ou Auditor-apenas-marcação tenha sido implementada.
+
+ENSAIO REAL — 23/11/2026
+SPECS dedicado: SPECS.md. Evidência: fase1-teste-contas-reais.json.
+Os três perfis iniciaram sessão no navegador e consultaram os 129 artigos.
+Auditor e Consulta: zero controlos de alteração ativos; edição, alocação e devolução por URL direta devolveram 403.
+TI: formulários permitidos; devolução de um artigo não atribuído redireciona (302), sem executar movimento.
+Histórico: 200 nos três perfis. Relatórios: 200 TI/Auditor, 403 Consulta. Auditoria: 200 TI/Auditor, 403 Consulta. Administração de grupos: 403 nos três perfis sem superuser.
+CSV local: download confirmado nos três perfis, incluindo Consulta. Foram guardados apenas tamanho/hash, sem o CSV com dados pessoais.
+Foram bloqueadas escritas do navegador exceto login, incluindo pedidos de fundo Livewire. Não se submeteu auditoria, alocação, devolução, edição ou eliminação de equipamento.
+As três contas foram desativadas, receberam negações explícitas, palavras-passe novas e remember tokens limpos. Comparações antes/depois confirmam ativos, outros utilizadores, superadministrador, grupos e associações inalterados.
+Não foram ensaiadas todas as combinações de colunas cifradas nos relatórios; esse ponto do roteiro continua como verificação manual específica.
+Repetir na raiz do projeto (SSH e Playwright disponíveis):
+python3 scripts/testar-contas-snipeit-insp.py --reuse-run 1995449c --result /tmp/fase1-teste-contas-reais.json
+A configuração do grupo e a revogação final são distintas: as contas de teste ficam sem acesso mesmo mantendo a associação ao seu grupo.

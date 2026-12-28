@@ -1,0 +1,14 @@
+import {build,transform} from 'esbuild';
+import {mkdir,writeFile,cp,readFile} from 'node:fs/promises';
+import path from 'node:path';
+import {compile} from '@tailwindcss/node';
+import {Scanner} from '@tailwindcss/oxide';
+import {execFileSync} from 'node:child_process';
+await mkdir('apps/web/dist',{recursive:true});
+await build({entryPoints:['apps/web/src/main.tsx'],bundle:true,minify:true,outfile:'apps/web/dist/app.js',define:{'process.env.NODE_ENV':'"production"'},target:['es2022']});
+const compiler=await compile(await readFile('apps/web/src/style.css','utf8'),{base:path.resolve('apps/web/src'),onDependency:()=>{}});
+const scanner=new Scanner({sources:[{base:path.resolve('apps/web/src'),pattern:'**/*.{tsx,ts}',negated:false}]});
+await writeFile('apps/web/dist/app.css',(await transform(compiler.build(scanner.scan()),{loader:'css',minify:true})).code);
+await writeFile('apps/web/dist/index.html','<!doctype html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#103c60"><title>Plataforma Integrada de Gestão Institucional do INSP</title><link rel="icon" href="/logo-insp.png"><link rel="stylesheet" href="/assets/app.css"><script src="/assets/app.js" defer></script></head><body><div id="root"><div class="boot">A carregar Plataforma Integrada de Gestão Institucional do INSP…</div></div><noscript>Ative o JavaScript para utilizar Plataforma Integrada de Gestão Institucional do INSP.</noscript></body></html>');
+execFileSync(process.execPath,['node_modules/typescript/bin/tsc','--project','tsconfig.json'],{stdio:'inherit'});
+await cp('packages/database/migrations','build/packages/database/migrations',{recursive:true});

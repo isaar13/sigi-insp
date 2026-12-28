@@ -1,0 +1,11 @@
+[Unit]
+Description=Run SIGI-INSP encrypted backup weekly
+
+[Timer]
+OnCalendar=Sun *-*-* 03:00:00
+RandomizedDelaySec=30m
+Persistent=true
+Unit=insp-backup.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,78 @@
+/* INSP · osTicket 1.18.4 · identidade institucional */
+:root { --insp-navy:#153f60; --insp-accent:#087fba; --insp-line:#d7e2ec; --insp-text:#203b52; }
+html,body { background:#f6f8fb; color:var(--insp-text); font-family:"Segoe UI",Arial,sans-serif; }
+body { margin:0; }
+#container { width:calc(100% - 48px); max-width:1480px; min-width:0; margin:24px auto; }
+#header { height:auto; min-height:100px; background:var(--insp-navy); border:0; border-radius:12px 12px 0 0; box-shadow:none; padding:10px 20px; }
+#header #logo { height:84px; padding:0; max-width:240px; }
+#header #logo img { max-height:80px; max-width:200px; filter:brightness(0) invert(1); }
+#header #info { background:transparent; border:0; color:#fff; padding:12px 0; max-width:70%; }
+div#header a, #header #info a { color:#e1f0fb; }
+#header #info a:hover { color:#fff; text-decoration:underline; }
+#nav { background:#153f60; border:0; padding:0 14px; height:auto; min-height:42px; }
+#nav li.active, #nav li.inactive, #nav li.active:hover, #nav li.inactive:hover { background:transparent; border:0; box-shadow:none; }
+#nav > li > a { color:#d8e8f4; border:0; border-radius:6px 6px 0 0; padding:12px 18px; }
+#nav > li.active, #nav > li.inactive { height:auto; min-height:44px; line-height:1.4; padding:0; }
+#nav > li.active > a, #nav > li.inactive > a,
+#nav > li.active > a:visited, #nav > li.inactive > a:visited { display:block; color:#fff; }
+#nav > li.active > a, #nav > li.inactive > a:hover,
+#nav > li > a:focus-visible { background:#285a7d; color:#fff; }
+#nav li.inactive > ul { background:#fff; border:1px solid var(--insp-line); border-radius:7px; }
+#nav > li.inactive > ul { top:100%; }
+#nav li.inactive li a, #nav li.inactive li a:visited { color:#153f60; }
+#sub_nav { background:#eaf1f7; border:1px solid var(--insp-line); padding:6px 14px; height:auto; min-height:34px; }
+#sub_nav > li > a, #sub_nav > li > a:visited { color:var(--insp-navy); }
+#sub_nav > li.active > a, #sub_nav a.active { color:#07577e; font-weight:700; }
+#content { background:#fff; border:1px solid var(--insp-line); padding:24px; border-radius:0 0 12px 12px; box-sizing:border-box; }
+h1,h2,h3 { color:var(--insp-navy); }
+a { color:#086b9b; }
+table { max-width:100%; }
+table.list { border:1px solid var(--insp-line); border-radius:8px; }
+table.list th, table.list thead td, .form_table th, .form_table .section-break td { background:#eaf1f7; color:var(--insp-text); border-color:var(--insp-line); }
+table.list td, .form_table td { border-color:var(--insp-line); }
+table.list tbody tr:hover td { background-color:#f1f6fa; }
+input[type=text],input[type=password],input[type=email],input[type=search],select,textarea {
+  border:1px solid #c5d5e2; border-radius:6px; padding:7px 9px; color:var(--insp-text); background:#fff; box-sizing:border-box; max-width:100%;
+}
+select:not([multiple]):not([size]), select[size="1"] {
+  height:auto;
+  min-height:34px;
+  line-height:1.4;
+  padding:6px 9px;
+}
+input[type=submit],button.submit,.button.primary,.action-button.primary { background:#086f9f; border:1px solid #086f9f; border-radius:6px; color:#fff; padding:9px 16px; text-shadow:none; }
+input[type=submit],button.submit,.button.primary,.action-button.primary { height:auto; min-height:34px; line-height:1.4; }
+input[type=submit]:hover,button.submit:hover { background:#07577e; }
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible { outline:3px solid #087fba; outline-offset:2px; }
+#footer { color:#52647a; background:transparent; border:0; }
+/* Entrada dos técnicos: retirar a fotografia de fundo e manter o formulário nativo. */
+body#loginBody { background:#f6f8fb; min-height:100vh; height:auto; }
+#loginBody #brickwall, #loginBody #background { background-image:none; background-color:#f6f8fb; }
+#loginBody #blur { display:none; }
+#loginBody #loginBox { position:relative; left:auto; top:auto; width:420px; max-width:calc(100% - 32px); margin:60px auto 64px; background:#fff; border:1px solid var(--insp-line); border-top:4px solid var(--insp-accent); border-radius:12px; box-shadow:0 3px 14px #153f600d; box-sizing:border-box; }
+#loginBody #logo { height:auto; margin:0; padding:24px; background:var(--insp-navy); border-radius:8px 8px 0 0; box-sizing:border-box; max-width:none; }
+#loginBody #logo img { max-height:100px; max-width:200px; width:auto; filter:brightness(0) invert(1); }
+#loginBody #login-message { color:var(--insp-text); }
+#loginBody fieldset { max-width:100%; box-sizing:border-box; }
+#loginBody input[type=text],#loginBody input[type=password] { width:100%; }
+#loginBody button.submit { height:auto; line-height:1.4; }
+#loginBody #company { width:100%; left:0; margin-left:0; padding:0 8px; }
+#loginBody #company .content { background:none; color:#52647a; box-shadow:none; text-shadow:none; padding:0; }
+#loginBody #poweredBy { position:static; display:inline-block; margin:20px auto; background:none; color:#52647a; box-shadow:none; text-shadow:none; }
+#loginBody #loginBox:before, #loginBody #loginBox:after { box-shadow:none; background:none; }
+@media(max-width:767px) {
+  #container { width:calc(100% - 20px); margin:10px auto; }
+  #header { padding:14px; }
+  #header #info { float:none; max-width:100%; margin:0 0 12px; text-align:left; }
+  #header #logo { height:74px; }
+  #header #logo img { max-height:70px; }
+  #nav { position:relative; display:flex; flex-wrap:wrap; padding:0 6px; }
+  #nav > li { float:none; }
+  #nav > li.inactive { position:static; }
+  #nav > li.inactive > ul { left:0; right:0; width:auto; top:100%; box-sizing:border-box; }
+  #nav > li > a { padding:10px; }
+  #sub_nav { display:flex; flex-wrap:wrap; }
+  #content { padding:14px; overflow-x:auto; }
+  #loginBody #loginBox { margin-top:28px; }
+}
+@media print { body,#content { background:#fff; color:#000; } #content { border:0; padding:0; } }

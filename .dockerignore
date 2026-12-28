@@ -1,0 +1,14 @@
+.venv
+instance
+.git
+.agents
+.aws
+.codex
+__pycache__
+.env
+node_modules
+build
+apps/web/dist
+test-results
+playwright-report
+artifacts

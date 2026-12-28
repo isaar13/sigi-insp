@@ -1,0 +1,85 @@
+.date-time-field{position:relative;min-width:0;align-self:start}
+.date-time-field>label{margin-bottom:8px}
+.date-time-control{display:flex;align-items:center;gap:5px;padding-right:5px;border:1px solid #dce7f0;border-radius:8px;background:#fcfdff;transition:border-color .18s,box-shadow .18s}
+.date-time-control:focus-within,.date-time-control.is-open{border-color:#69b1df;box-shadow:0 0 0 3px #e9f4fc;background:white}
+.date-time-control.has-error{border-color:#d98a80}
+.date-time-control>input{border:0;box-shadow:none;background:none;min-width:0;padding:13px 11px;font-size:12px;font-variant-numeric:tabular-nums;letter-spacing:.1px}
+.date-time-control>input:focus{box-shadow:none}
+.date-time-control>input::placeholder{font-size:11px;color:#92a8ba}
+.date-time-trigger{display:grid;place-items:center;width:34px;height:34px;flex-shrink:0;border:0;border-radius:6px;background:transparent;color:#548bb3}
+.date-time-trigger:hover,.date-time-trigger[aria-expanded=true]{background:#eaf4fc;color:#0e76bc}
+.date-time-hint{display:block;font-size:9px;color:#8aa1b3;line-height:1.6;margin-top:6px}
+.date-time-hint.is-error{color:#b1574a}
+.date-time-popup{position:absolute;left:0;top:calc(100% - 13px);z-index:10;width:320px;max-width:calc(100vw - 72px);padding:17px;background:white;border:1px solid #dbe8f3;border-radius:13px;box-shadow:0 12px 40px #103c6024,0 2px 6px #103c600a;animation:date-picker-in .18s ease both;color:#244a66}
+.date-time-popup:popover-open{position:fixed;inset:auto;margin:0;max-height:calc(100dvh - 24px);overflow-y:auto}
+.date-picker-heading{display:flex;align-items:center;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid #edf2f7}
+.date-picker-heading>span{display:flex;align-items:center;gap:8px;font-size:10px;font-weight:600;color:#6c8da7}
+.date-picker-heading>span svg{color:#4d94c3}
+.date-picker-close{display:grid;place-items:center;width:24px;height:24px;border:0;background:none;color:#8ba4b8;border-radius:5px}
+.date-picker-close:hover{color:#1b70aa;background:#edf6fc}
+.date-picker-month{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 13px}
+.date-picker-month strong{font-size:13px;font-weight:650;text-transform:none;letter-spacing:-.2px}
+.date-picker-month>button{display:grid;place-items:center;width:29px;height:29px;border:1px solid #e6eef5;border-radius:7px;background:#fff;color:#5a87a7}
+.date-picker-month>button:hover:not(:disabled){border-color:#c8e1f3;background:#f0f7fc;color:#0e76bc}
+.date-picker-month>button:disabled{opacity:.3;cursor:default}
+.date-picker-weekdays,.date-picker-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.date-picker-weekdays{margin-bottom:7px}
+.date-picker-weekdays>span{font-size:9px;font-weight:550;text-align:center;color:#8aa2b5;line-height:20px}
+.date-picker-week{margin-bottom:3px}
+.date-picker-week>[role=gridcell]{min-width:0;display:grid;place-items:center}
+.date-picker-week button{display:grid;place-items:center;width:100%;max-width:36px;height:33px;padding:0;border:1px solid transparent;border-radius:8px;background:white;color:#3b617d;font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;transition:background .12s,color .12s,box-shadow .12s}
+.date-picker-week button:hover:not(:disabled){color:#0e76bc;background:#eaf5fd;border-color:#d2e9f8}
+.date-picker-week button.current-day{color:#0e76bc;border-color:#b7d9ee;font-weight:650}
+.date-picker-week button.other-month{color:#b1c2ce}
+.date-picker-week button.chosen,.date-picker-week button.chosen:hover{background:#0e76bc;color:#fff;border-color:#0e76bc;box-shadow:0 3px 7px #0e76bc28}
+.date-picker-week button:disabled{color:#c3d0d9;background:#fafcfe;opacity:1;cursor:not-allowed}
+.date-picker-week button:focus-visible{outline:2px solid #64b9ee;outline-offset:1px}
+.date-picker-time{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #e9f0f6;padding-top:14px;margin-top:13px}
+.date-picker-time>span{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:550;color:#6387a2}
+.date-picker-time>span svg{color:#6e9ebf}
+.date-picker-time>div{display:flex;align-items:center;gap:7px;padding:4px 7px;background:#f3f8fc;border:1px solid #e0ecf5;border-radius:8px;color:#80a0b6}
+.date-picker-time select{width:51px;min-width:0;padding:5px 3px;border:0;background:transparent;border-radius:4px;box-shadow:none;font-size:12px;font-weight:600;color:#2a628b;cursor:pointer;font-variant-numeric:tabular-nums}
+.date-picker-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:17px}
+.date-picker-footer>small{font-size:8px;color:#94aabc}
+.date-picker-confirm{display:flex;align-items:center;justify-content:center;gap:5px;border:0;border-radius:7px;padding:9px 11px;background:#0e76bc;color:white;font-size:10px;font-weight:600}
+.date-picker-confirm:hover{background:#0867a7;box-shadow:0 3px 9px #0e76bc24}
+@keyframes date-picker-in{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:767px){.date-time-popup{width:min(360px,calc(100vw - 32px));max-width:none;padding:16px}.date-picker-week button{height:35px;max-width:38px;font-size:12px}.date-picker-time select{min-height:32px}.date-picker-confirm{padding:11px 13px}.date-time-trigger{width:38px;height:38px}.date-time-control>input{font-size:13px;padding-block:14px}.date-time-control>input::placeholder{font-size:12px}}
+@media(prefers-reduced-motion:reduce){.date-time-popup{animation:none}.date-time-control,.date-picker-week button{transition:none}}
+
+.date-picker-month strong::first-letter{text-transform:uppercase}
+
+/* O seletor mantém o mesmo contraste e escala de texto do formulário. */
+.date-picker-heading>span,.date-picker-time>span,.date-picker-time select,.date-picker-confirm,
+.date-picker-week button,.date-picker-month strong{font-size:14px;color:#334155}
+.date-picker-weekdays>span,.date-picker-footer>small,.date-time-hint{font-size:13px;color:#475569}
+.date-picker-month strong{font-weight:700}
+.date-picker-confirm{color:#fff}
+.date-picker-week button.other-month{color:#64748b}
+.date-picker-week button:disabled{color:#94a3b8;background:#f1f5f9}
+.date-time-hint.is-error{color:#b91c1c}
+.date-time-popup::backdrop{background:transparent}
+
+/* Datas e datas com horário partilham o mesmo calendário e as mesmas ações. */
+.date-picker-shortcuts{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.date-picker-shortcuts>small{font-size:13px;color:#475569}
+.date-picker-today,.date-picker-clear{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:none;color:#075985;font-size:14px;font-weight:600;padding:8px 4px}
+.date-picker-today:hover,.date-picker-clear:hover{background:#eff6ff}
+.date-picker-today:focus-visible,.date-picker-clear:focus-visible{outline:2px solid #0e76bc;outline-offset:2px}
+.date-picker-footer{gap:12px;flex-wrap:wrap}
+.date-picker-confirm{margin-left:auto;flex-shrink:0}
+@media(max-width:767px){.date-picker-today,.date-picker-clear{min-height:44px}.date-picker-shortcuts{gap:10px}}
+/* Seletores rápidos de mês/ano, fins de semana e feriados de Cabo Verde */
+.date-picker-selects{display:flex;align-items:center;gap:6px}
+.date-picker-selects select{width:auto;min-width:0;padding:5px 8px;border:1px solid #dbe7f2;border-radius:7px;background:#f8fbfe;color:#123f64;font-size:13px;font-weight:650;cursor:pointer}
+.date-picker-selects select:hover,.date-picker-selects select:focus{border-color:#69b1df;background:#fff}
+.date-picker-weekdays>span.is-weekend{color:#64748b}
+.date-picker-week button{position:relative}
+.date-picker-week button.is-weekend:not(.chosen):not(.other-month){background:#f8fafc;color:#475569}
+.date-picker-week button.is-holiday:not(.chosen){color:#9a3412;font-weight:650}
+.date-picker-week button.is-holiday .holiday-dot{position:absolute;bottom:3px;left:50%;transform:translateX(-50%)}
+.holiday-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:#d97706}
+.date-picker-week button.chosen .holiday-dot{background:#fde68a}
+.today-dot{display:inline-block;width:7px;height:7px;border-radius:50%;border:2px solid #0e76bc;background:#fff}
+.date-picker-legend{display:flex;align-items:center;gap:14px;margin-top:10px;padding-top:9px;border-top:1px solid #f1f5f9;font-size:11.5px;color:#64748b}
+.date-picker-legend span{display:inline-flex;align-items:center;gap:5px}

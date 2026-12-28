@@ -1,0 +1,64 @@
+.collection-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0;color:#334155}
+.collection-view-toggle{display:inline-flex;align-items:center;gap:4px;padding:3px;border:1px solid #cbd5e1;border-radius:9px;background:#fff}
+.collection-view-toggle button{display:grid;place-items:center;width:40px;height:38px;border:0;border-radius:6px;background:transparent;color:#475569;cursor:pointer}
+.collection-view-toggle button.active{background:#eaf4fc;color:#075985;box-shadow:inset 0 0 0 1px #b9d8ee}
+.collection-view-toggle button:focus-visible,.collection-pagination button:focus-visible{outline:3px solid #075985;outline-offset:2px}
+.collection-count{flex:1 1 210px;margin:0;font-size:14px;font-weight:600}
+.collection-page-size{display:flex;align-items:center;gap:8px;font-size:13px;white-space:nowrap}
+.collection-page-size select{min-height:40px;padding:6px 26px 6px 10px}
+.collection-pagination{display:flex;align-items:center;gap:8px}
+.collection-pagination span{font-size:13px;white-space:nowrap}
+.collection-pagination .icon-button{width:40px;height:40px}
+.collection-pagination .icon-button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:600px){.collection-controls{gap:9px}.collection-count{flex-basis:calc(100% - 60px);order:2}.collection-page-size{order:3;flex:1}.collection-pagination{order:4;margin-left:auto}.collection-view-toggle{order:1}}
+
+.fleet[data-view=list],.driver-grid[data-view=list]{grid-template-columns:minmax(0,1fr)}
+.fleet[data-view=list] .vehicle,.driver-grid[data-view=list] .driver-card{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.3fr);align-items:center;gap:12px 20px;text-align:left}
+.fleet[data-view=list] .vehicle-photo,.fleet[data-view=list] .car-art{grid-column:1;grid-row:2 / span 2;width:100%;height:auto;max-height:105px;object-fit:contain;margin:0}
+.fleet[data-view=list] .vehicle-top{grid-column:1;grid-row:1}
+.fleet[data-view=list] .vehicle-identity{grid-column:2;grid-row:1}
+.fleet[data-view=list] .vehicle-details{grid-column:2;grid-row:2 / span 2}
+.fleet[data-view=list] .vehicle-unavailability,.fleet[data-view=list] .vehicle-state-help,.fleet[data-view=list] .vehicle>.hint,.fleet[data-view=list] .vehicle-actions{grid-column:3}
+.fleet[data-view=list] .vehicle-unavailability{grid-row:1}
+.fleet[data-view=list] .vehicle-state-help,.fleet[data-view=list] .vehicle>.hint{margin:0}
+.driver-grid[data-view=list] .driver-card{grid-template-columns:70px minmax(0,1fr) minmax(0,1.6fr) auto}
+.driver-grid[data-view=list] .driver-avatar{grid-column:1;grid-row:1 / span 2;margin:0}
+.driver-grid[data-view=list] .driver-card h2,.driver-grid[data-view=list] .driver-card>p,.driver-grid[data-view=list] .driver-card>.status{grid-column:2}
+.driver-grid[data-view=list] .driver-card dl{grid-column:3;grid-row:1 / span 2;margin:0}
+.driver-grid[data-view=list] .driver-card .vehicle-actions{grid-column:4;grid-row:1 / span 2;flex-direction:column}
+.stock-item-grid[data-view=list]{grid-template-columns:minmax(0,1fr)}
+.stock-item-grid[data-view=list] .stock-item{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr);align-items:start;gap:6px 18px;padding:16px}
+.stock-item-grid[data-view=list] .stock-item-heading{grid-column:1}
+.stock-item-grid[data-view=list] .stock-item h3{grid-column:2;grid-row:1;margin:0}
+.stock-item-grid[data-view=list] .stock-item-quantity{grid-column:3;grid-row:1;margin:0}
+.stock-item-grid[data-view=list] .stock-item .stock-actions{grid-column:1/-1;margin-top:8px}
+.stock-item-grid[data-view=list] .stock-notes,.stock-item-grid[data-view=list] .stock-expired{grid-column:1/-1}
+.stock-batch-list[data-view=cards]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.stock-batch-list[data-view=cards] .stock-batch{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.stock-batch-list[data-view=cards] .stock-batch-quantity{flex-direction:row;align-items:baseline}
+.stock-batch-list[data-view=cards] .stock-batch-actions{width:100%;flex-direction:row;flex-wrap:wrap}
+.stock-movement-list[data-view=cards]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.stock-alert-list[data-view=cards]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+.stock-alert-list[data-view=cards] .stock-alert{height:100%;align-items:flex-start}
+.task-items[data-view=cards]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+.task-items[data-view=cards] .task-item{align-items:flex-start;flex-direction:column;flex-wrap:nowrap;justify-content:space-between;min-height:190px}
+.task-items[data-view=cards] .task-item-main{flex:1 1 auto;width:100%}
+.task-items[data-view=cards] .task-item-meta{width:100%;flex-direction:row;flex-wrap:wrap}
+.request-list-view[data-view=cards] table{display:block;min-width:0}
+.request-list-view[data-view=cards] thead{display:none}
+.request-list-view[data-view=cards] tbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:2px}
+.request-list-view[data-view=cards] tr{display:flex;flex-direction:column;border:1px solid #dbe3eb;border-radius:10px;background:#fff;padding:14px}
+.request-list-view[data-view=cards] td{display:block;border:0;padding:7px 4px;overflow-wrap:anywhere}
+.request-list-view[data-view=cards] td:first-child{display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.request-list-view[data-view=cards] td small{display:block}
+.request-list-view[data-view=cards] td .actions{flex-wrap:wrap}
+.audit-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.audit-card{min-width:0;padding:16px;border:1px solid #dbe3eb;border-radius:10px;background:#fff;overflow-wrap:anywhere}
+.audit-card-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-bottom:10px;border-bottom:1px solid #e2ebf3}
+.audit-card-heading time{font-size:13px;color:#475569;text-align:right}
+.audit-card p{font-size:14px;line-height:1.6;margin:10px 0;color:#334155}
+.audit-card details{margin-top:12px}
+.audit-card pre{max-width:100%;max-height:300px;overflow:auto}
+@media(max-width:767px){.audit-cards{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:767px){.fleet[data-view=list] .vehicle,.driver-grid[data-view=list] .driver-card{grid-template-columns:minmax(0,1fr);gap:10px}.fleet[data-view=list] .vehicle-photo,.fleet[data-view=list] .car-art,.fleet[data-view=list] .vehicle-top,.fleet[data-view=list] .vehicle-identity,.fleet[data-view=list] .vehicle-details,.fleet[data-view=list] .vehicle-unavailability,.fleet[data-view=list] .vehicle-state-help,.fleet[data-view=list] .vehicle>.hint,.fleet[data-view=list] .vehicle-actions,.driver-grid[data-view=list] .driver-card h2,.driver-grid[data-view=list] .driver-card>p,.driver-grid[data-view=list] .driver-card>.status,.driver-grid[data-view=list] .driver-card dl,.driver-grid[data-view=list] .driver-card .vehicle-actions{grid-column:1;grid-row:auto}.fleet[data-view=list] .fleet{grid-template-columns:1fr}.driver-grid[data-view=list] .driver-avatar{grid-column:1;grid-row:auto}.stock-item-grid[data-view=list] .stock-item{grid-template-columns:minmax(0,1fr)}.stock-item-grid[data-view=list] .stock-item-heading,.stock-item-grid[data-view=list] .stock-item h3,.stock-item-grid[data-view=list] .stock-item-quantity,.stock-item-grid[data-view=list] .stock-item .stock-actions,.stock-item-grid[data-view=list] .stock-notes,.stock-item-grid[data-view=list] .stock-expired{grid-column:1;grid-row:auto}.stock-batch-list[data-view=cards],.stock-movement-list[data-view=cards],.task-items[data-view=cards],.request-list-view[data-view=cards] tbody{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:767px){.stock-alert-list[data-view=cards]{grid-template-columns:minmax(0,1fr)}}

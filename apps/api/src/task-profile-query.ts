@@ -1,0 +1,1 @@
+export const taskProfileSql=`CASE WHEN EXISTS(SELECT 1 FROM task_grants g WHERE g.user_id=u.id AND g.role='board') THEN 'board' WHEN EXISTS(SELECT 1 FROM task_grants g WHERE g.user_id=u.id AND g.role='service_manager') THEN 'service_manager' WHEN EXISTS(SELECT 1 FROM task_grants g WHERE g.user_id=u.id AND g.role='unit_manager') THEN 'unit_manager' ELSE 'collaborator' END`;

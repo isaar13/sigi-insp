@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+instance/
+.env
+*.pyc
+node_modules/
+build/
+apps/web/dist/
+test-results/
+playwright-report/
+artifacts/
+Dados.zip
+Sistema de Gestão de Projetos interno INSP/

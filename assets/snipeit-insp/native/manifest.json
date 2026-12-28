@@ -1,0 +1,69 @@
+{
+  "BulkAssetsController.php": {
+    "target": "/var/www/html/app/Http/Controllers/Assets/BulkAssetsController.php",
+    "original_sha256": "91064f93876964d7416e8f99b6e8719c556ab7ff553e27a732407f8dec8f0f11"
+  },
+  "AssetCheckinController.php": {
+    "target": "/var/www/html/app/Http/Controllers/Assets/AssetCheckinController.php",
+    "original_sha256": "afe72552af2fe0bef42f4f3c1e5086fbfccd5c1f937c314e514698c8dfb21f43"
+  },
+  "AccessoryCheckinController.php": {
+    "target": "/var/www/html/app/Http/Controllers/Accessories/AccessoryCheckinController.php",
+    "original_sha256": "058866c4f9087a20d2cbf102d075ee723a6f67da06b0cca3299e4c85713c444d"
+  },
+  "ComponentCheckinController.php": {
+    "target": "/var/www/html/app/Http/Controllers/Components/ComponentCheckinController.php",
+    "original_sha256": "530fc550f865e04c0808bf071160f93f55f655ac0b7bff4e8396cbcfcfff517c"
+  },
+  "LicenseCheckinController.php": {
+    "target": "/var/www/html/app/Http/Controllers/Licenses/LicenseCheckinController.php",
+    "original_sha256": "e162b8004045594100f6775512290daa412f191846667eba161e01c4046ce173"
+  },
+  "native-hardware-checkin.blade.php": {
+    "target": "/var/www/html/resources/views/hardware/checkin.blade.php",
+    "original_sha256": "39c6a7cd892b39780f29a4d7ed2da4a61c2fe2d71702269e96a8f8c5873444ac"
+  },
+  "native-bulk-checkin.blade.php": {
+    "target": "/var/www/html/resources/views/hardware/bulk-checkin.blade.php",
+    "original_sha256": "f2a42abbdeb066642ebacca4ed2d3880966abb97ccb45d3593dc6dd73d1f11e4"
+  },
+  "native-accessory-checkin.blade.php": {
+    "target": "/var/www/html/resources/views/accessories/checkin.blade.php",
+    "original_sha256": "ef577a12bd25de0259a95943d8e22a7b740032c14a2c756a3668ce43b4598ec1"
+  },
+  "native-component-checkin.blade.php": {
+    "target": "/var/www/html/resources/views/components/checkin.blade.php",
+    "original_sha256": "36ac6cef93254591b63481099b610f69d67c1411f66379a25785a3c5d5c21674"
+  },
+  "native-license-checkin.blade.php": {
+    "target": "/var/www/html/resources/views/licenses/checkin.blade.php",
+    "original_sha256": "5bd677e78af549050af19d25e4c06aff88e6fc83fdfd2549a822146370fc5fdf"
+  },
+  "native-bulk-checkout.blade.php": {
+    "target": "/var/www/html/resources/views/hardware/bulk-checkout.blade.php",
+    "original_sha256": "a2f17ea5ac00ce6db22c513660bef9c1289fbf4317c109076fb4ef847fc64d13"
+  },
+  "native-hardware-checkout.blade.php": {
+    "target": "/var/www/html/resources/views/hardware/checkout.blade.php",
+    "original_sha256": "d46ebf8c090fc0c07432ebf0835b3d14c5b7492500b75a6de5dd53547a4cffcf"
+  },
+  "native-hardware-index.blade.php": {
+    "target": "/var/www/html/resources/views/hardware/index.blade.php",
+    "original_sha256": "e59796f39dad87da3e30cf4592cfa51058b3ca23be538f172632a414a4b3b3ee"
+  },
+  "default.blade.php": {
+    "target": "/var/www/html/resources/views/layouts/default.blade.php",
+    "original_sha256": "ea468fbc917a65c9dff372ddab20d35d6f4faaa8b28601f1a377c36b6f9fed22"
+  },
+  "acceptance-create.blade.php": {
+    "target": "/var/www/html/resources/views/account/accept/create.blade.php",
+    "original_sha256": "f68119741c28efc2cac926616428e2116047b1473ef501a8a0fd82168d5e31d0",
+    "previous_sha256": [
+      "0ed2835f37a26f34640a79076adfb5201196c0e5ed7ea265b8dee75cdee2e257"
+    ]
+  },
+  "AcceptanceController.php": {
+    "target": "/var/www/html/app/Http/Controllers/Account/AcceptanceController.php",
+    "original_sha256": "e722d65af44318be4794ee07a8474f2c1d29748f72afa0130efcdfa72c9053f2"
+  }
+}

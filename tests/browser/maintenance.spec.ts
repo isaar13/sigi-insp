@@ -1,0 +1,30 @@
+import {test,expect} from './fixtures';
+
+test('gestor conclui manutenção antes do fim previsto e liberta a viatura',async({page})=>{
+ await page.goto('/entrar');
+ await page.getByLabel('E-mail institucional',{exact:true}).fill('gestor@insp.test');
+ await page.getByLabel('Palavra-passe',{exact:true}).fill('INSP-Teste-2026!');
+ await page.getByRole('button',{name:'Entrar na plataforma'}).click();
+ await page.getByRole('link',{name:/Abrir Transportes/}).click();await expect(page.getByRole('heading',{name:'Gestão de viaturas do INSP'})).toBeVisible();
+ const state=await (await page.request.get('/api/state')).json();
+ const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Atlantic/Cape_Verde',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const type='Conclusão antecipada no navegador';
+ const response=await page.request.post('/api/maintenance',{headers:{'x-csrf-token':state.csrf},data:{vehicle_id:5,date,type,workshop:'Oficina de teste',next_revision:null,notes:'',block_start:new Date(Date.now()-3600000).toISOString(),block_end:new Date(Date.now()+72*3600000).toISOString()}});
+ expect(response.ok()).toBe(true);
+ await page.goto('/operacoes');
+ await page.locator('.operation-tools .tabs').getByRole('button',{name:'Manutenção',exact:true}).click();
+ const row=page.getByRole('row').filter({hasText:type});
+ await expect(row.getByText('Em manutenção',{exact:true})).toBeVisible();
+ await row.getByRole('button',{name:'Concluir manutenção de ST-05-IN',exact:true}).click();
+ await expect(page.getByRole('dialog',{name:'Concluir manutenção',exact:true})).toBeVisible();
+ await expect(page.getByLabel('Data real de conclusão',{exact:true})).not.toHaveValue('');
+ await expect(page.locator('input[name=next_revision]')).toHaveCount(0);
+ await page.getByLabel('Observações da conclusão (opcional)',{exact:true}).fill('Concluída antes do fim previsto.');
+ await page.getByRole('button',{name:'Confirmar conclusão',exact:true}).click();
+ await expect(page.getByRole('dialog')).not.toBeVisible();
+ await expect(row.getByText('Concluída',{exact:true})).toBeVisible();
+ await expect(row.getByRole('button',{name:/Concluir manutenção/})).toHaveCount(0);
+ const after=await (await page.request.get('/api/state')).json();
+ expect(after.vehicles.find((v:any)=>v.id===5).blocked).toBe(false);
+ expect(after.maintenance.find((m:any)=>m.type===type).completed_on).toBe(date);
+});

@@ -1,0 +1,256 @@
+/* INSP · Snipe-IT v8.8.0. Colar em Administração > Branding > Custom CSS.
+   Não incluir etiquetas <style>. O logótipo é carregado no campo próprio. */
+:root {
+  --main-theme-color: #153f60;
+  --nav-primary-text-color: #fff;
+  --insp-navy: #153f60;
+  --insp-accent: #087fba;
+  --insp-surface: #fff;
+  --insp-canvas: #f6f8fb;
+  --insp-text: #203b52;
+  --insp-muted: #52647a;
+  --insp-line: #d7e2ec;
+  --link-color: #086b9b;
+}
+[data-theme="dark"] {
+  --insp-surface: #192b3b;
+  --insp-canvas: #122230;
+  --insp-text: #e1eaf2;
+  --insp-muted: #b3c5d5;
+  --insp-line: #385065;
+  --link-color: #80ccf1;
+}
+body { font-family: "Segoe UI", Arial, sans-serif; }
+body, .content-wrapper, .right-side, .login-page {
+  background: var(--insp-canvas);
+  color: var(--insp-text);
+}
+.main-header .navbar, .main-header .logo, .basic-page-header {
+  background: var(--insp-navy) !important;
+  border-color: var(--insp-navy) !important;
+  color: #fff;
+}
+.main-header .navbar .nav > li > a,
+.main-header .navbar .sidebar-toggle,
+.main-header .logo { color: #fff !important; }
+.main-header .navbar .nav > li > a:hover,
+.main-header .navbar .sidebar-toggle:hover { background: #275775; }
+.main-header .navbar-brand-img { max-height: 42px; width: auto; object-fit: contain; }
+.main-header .user-menu .user-image[src$="/avatars/insp-branding-logo.png"] {
+  width: 42px;
+  height: 26px;
+  object-fit: contain;
+  padding: 2px;
+  border-radius: 3px;
+  background: #fff;
+}
+/* O ficheiro original é azul sobre transparência. Branco sobre o fundo institucional. */
+.main-header .navbar-brand-img, .basic-page-header #login-logo {
+  filter: brightness(0) invert(1);
+}
+.main-sidebar, .left-side, .main-sidebar .sidebar { background: var(--insp-navy); }
+.main-sidebar .sidebar::before {
+  content: "";
+  display: block;
+  height: 96px;
+  margin: 24px 24px 20px;
+  background: url("/uploads/insp-branding-logo.png") center / contain no-repeat;
+  filter: brightness(0) invert(1);
+}
+@media (min-width: 768px) {
+  .sidebar-collapse .main-sidebar .sidebar::before { display: none; }
+}
+.sidebar-menu > li > a {
+  color: #d8e8f4;
+  border-radius: 7px;
+  margin: 4px 10px;
+}
+.sidebar-menu > li:hover > a, .sidebar-menu > li.active > a {
+  background: #285a7d !important;
+  color: #fff !important;
+  border-left-color: #73c8ef !important;
+}
+.sidebar-menu > li > .treeview-menu { background: #103650; }
+.sidebar-menu .treeview-menu > li > a { color: #d2e3ef; }
+.sidebar-menu .treeview-menu > li.active > a,
+.sidebar-menu .treeview-menu > li > a:hover { color: #fff; background: #285a7d; }
+.sidebar-menu > li.header { color: #c5dbea; background: #103650; }
+.content-header { padding: 30px 25px 16px; }
+.content-header > h1 { font-weight: 650; letter-spacing: -.5px; color: var(--insp-text); }
+.content { padding: 16px 25px 30px; }
+.box {
+  background: var(--insp-surface);
+  border: 1px solid var(--insp-line);
+  border-top: 4px solid var(--insp-accent);
+  border-radius: 12px;
+  box-shadow: 0 3px 14px #153f6008;
+}
+.box-header { color: var(--insp-text); padding: 18px 20px; }
+.box-header.with-border, .box-footer { border-color: var(--insp-line); }
+.box-body { padding: 18px 20px; }
+.box-footer { background: var(--insp-surface); border-radius: 0 0 12px 12px; }
+.box-title { font-weight: 600; }
+.btn { border-radius: 6px; }
+.btn-primary {
+  background: #086f9f;
+  border-color: #086f9f;
+  color: #fff;
+}
+.btn-primary:hover, .btn-primary:focus { background: #07577e; border-color: #07577e; }
+.form-control, .select2-container--default .select2-selection--single {
+  border-radius: 6px;
+  border-color: var(--insp-line);
+  background-color: var(--insp-surface);
+  color: var(--insp-text);
+}
+.form-control:focus { border-color: var(--insp-accent); box-shadow: 0 0 0 3px #087fba20; }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 3px solid #0784bb;
+  outline-offset: 3px;
+}
+.table > thead > tr > th { background: var(--insp-canvas); color: var(--insp-text); }
+.table > thead > tr > th, .table > tbody > tr > td { border-color: var(--insp-line); }
+.table > tbody > tr > td { padding-top: 13px; padding-bottom: 13px; }
+.table-hover > tbody > tr:hover { background-color: var(--insp-canvas); }
+.main-footer { background: var(--insp-surface); color: var(--insp-muted); border-color: var(--insp-line); }
+.basic-page-header { padding: 20px; }
+.basic-page-header #login-logo { max-height: 100px; max-width: 240px; width: auto; }
+.login-page .login-box { margin-top: 48px; }
+.login-box-body { background: var(--insp-surface); color: var(--insp-text); padding: 24px; border-radius: 0 0 12px 12px; }
+@media (max-width: 767px) {
+  .content-header { padding: 22px 15px 12px; }
+  .content { padding: 12px 15px 24px; }
+  .box-body, .box-header { padding: 15px; }
+  .main-header .navbar-brand-img { max-width: 115px; }
+  .basic-page-header #login-logo { max-width: 180px; max-height: 90px; }
+}
+@media print {
+  body, .content-wrapper, .box, .box-body { background: #fff !important; color: #000 !important; box-shadow: none; }
+  .box { border: 1px solid #aaa; }
+}
+
+@media print {
+  body:has(#table[name="assetsReport"]) {
+    font-family: "Segoe UI", Arial, sans-serif;
+    color: #203b52 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body:has(#table[name="assetsReport"]) .main-header,
+  body:has(#table[name="assetsReport"]) .main-sidebar,
+  body:has(#table[name="assetsReport"]) .main-footer,
+  body:has(#table[name="assetsReport"]) .fixed-table-toolbar,
+  body:has(#table[name="assetsReport"]) .fixed-table-pagination,
+  body:has(#table[name="assetsReport"]) .fixed-table-loading,
+  body:has(#table[name="assetsReport"]) .content-header .btn {
+    display: none !important;
+  }
+
+  body:has(#table[name="assetsReport"]) .content-wrapper {
+    margin: 0 !important;
+    min-height: 0 !important;
+  }
+
+  body:has(#table[name="assetsReport"]) .content-header {
+    position: relative;
+    display: block !important;
+    min-height: 25mm;
+    padding: 2mm 0 5mm 35mm !important;
+    border-bottom: 1px solid #cbd9e4;
+  }
+
+  body:has(#table[name="assetsReport"]) .content-header::before {
+    position: absolute;
+    top: 2mm;
+    left: 0;
+    width: 30mm;
+    height: 18mm;
+    content: "";
+    background: url("/uploads/insp-branding-logo.png") left center / contain no-repeat;
+  }
+
+  body:has(#table[name="assetsReport"]) .content-header::after {
+    position: absolute;
+    bottom: 4mm;
+    left: 35mm;
+    content: "INSTITUTO NACIONAL DE SAÚDE PÚBLICA · CABO VERDE";
+    color: #52647a;
+    font-size: 8pt;
+    font-weight: 600;
+    letter-spacing: .3pt;
+  }
+
+  body:has(#table[name="assetsReport"]) .content-header > h1 {
+    margin: 0 0 8mm !important;
+    color: #153f60 !important;
+    font-size: 18pt;
+    font-weight: 700;
+  }
+
+  body:has(#table[name="assetsReport"]) .content,
+  body:has(#table[name="assetsReport"]) .box,
+  body:has(#table[name="assetsReport"]) .box-body {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+  }
+
+  body:has(#table[name="assetsReport"]) .fixed-table-container,
+  body:has(#table[name="assetsReport"]) .fixed-table-body,
+  body:has(#table[name="assetsReport"]) .table-responsive {
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    border: 0 !important;
+  }
+
+  body:has(#table[name="assetsReport"]) table#table[name="assetsReport"] {
+    width: 100% !important;
+    margin: 0 !important;
+    border-collapse: collapse !important;
+    table-layout: auto !important;
+    font-size: 7.5pt !important;
+  }
+
+  body:has(#table[name="assetsReport"]) table#table[name="assetsReport"] thead {
+    display: table-header-group !important;
+  }
+
+  body:has(#table[name="assetsReport"]) table#table[name="assetsReport"] th {
+    padding: 5px 4px !important;
+    border: 1px solid #153f60 !important;
+    background: #153f60 !important;
+    color: #fff !important;
+    font-size: 7pt !important;
+    font-weight: 700;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+    vertical-align: middle;
+  }
+
+  body:has(#table[name="assetsReport"]) table#table[name="assetsReport"] td {
+    padding: 4px !important;
+    border: 1px solid #d7e2ec !important;
+    color: #203b52 !important;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    vertical-align: top;
+  }
+
+  body:has(#table[name="assetsReport"]) table#table[name="assetsReport"] tbody tr:nth-child(even) {
+    background: #f1f5f8 !important;
+  }
+
+  body:has(#table[name="assetsReport"]) table#table[name="assetsReport"] tbody tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  body:has(#table[name="assetsReport"]) table#table[name="assetsReport"] th[data-field="checkbox"],
+  body:has(#table[name="assetsReport"]) table#table[name="assetsReport"] td[data-field="checkbox"],
+  body:has(#table[name="assetsReport"]) table#table[name="assetsReport"] th.bs-checkbox,
+  body:has(#table[name="assetsReport"]) table#table[name="assetsReport"] td.bs-checkbox {
+    display: none !important;
+  }
+}

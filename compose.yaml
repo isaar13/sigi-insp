@@ -1,0 +1,50 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: insp
+      POSTGRES_USER: insp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no ficheiro .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U insp -d insp"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8001:8001"
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://insp:${POSTGRES_PASSWORD}@db:5432/insp
+      HOST: 0.0.0.0
+      PORT: 8001
+      UPLOAD_DIR: /app/instance/uploads
+    volumes:
+      - uploads:/app/instance/uploads
+    command: ["sh", "-c", "node build/packages/database/cli.js migrate && node build/apps/api/src/server.js"]
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+  worker:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://insp:${POSTGRES_PASSWORD}@db:5432/insp
+    command: ["node", "build/apps/worker/src/index.js"]
+    depends_on:
+      app:
+        condition: service_healthy
+volumes:
+  postgres_data:
+  uploads:

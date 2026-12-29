@@ -29,6 +29,39 @@ export function normalizeInventoryLocation(value){
  const name=clean(value),match=/^(?:armario|armorio)\s*(\d+)$/i.exec(key(name));
  return match?`Armário ${Number(match[1])}`:name||'Localização por confirmar';
 }
+/**
+ * Converte valores de data do Excel sem desfasamento de fuso horário:
+ * - Date: usa os componentes UTC diretamente (ExcelJS constrói em UTC midnight).
+ * - Número serial Excel (1900 epoch, com ajuste do bug de ano bissexto de 1900).
+ * - String ISO (YYYY-MM-DD) ou portuguesa (DD/MM/YYYY), validando dia/mês reais.
+ */
+export function parseExcelDate(raw){
+ if(raw==null||raw==='')return null;
+ if(raw instanceof Date&&!Number.isNaN(raw.getTime())){
+  const y=raw.getUTCFullYear(),m=String(raw.getUTCMonth()+1).padStart(2,'0'),d=String(raw.getUTCDate()).padStart(2,'0');
+  return `${y}-${m}-${d}`;
+ }
+ if(typeof raw==='number'&&Number.isFinite(raw)&&raw>20000&&raw<80000){
+  const ms=Math.round((raw-25569)*86400000);
+  const dt=new Date(ms);
+  const y=dt.getUTCFullYear(),m=String(dt.getUTCMonth()+1).padStart(2,'0'),d=String(dt.getUTCDate()).padStart(2,'0');
+  return `${y}-${m}-${d}`;
+ }
+ const s=clean(raw);
+ const iso=/^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/.exec(s);
+ if(iso){
+  const [,y,m,d]=iso,dt=new Date(`${y}-${m}-${d}T12:00:00Z`);
+  if(dt.getUTCFullYear()===Number(y)&&dt.getUTCMonth()+1===Number(m)&&dt.getUTCDate()===Number(d))return `${y}-${m}-${d}`;
+  return s;
+ }
+ const pt=/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/.exec(s);
+ if(pt){
+  const d=pt[1].padStart(2,'0'),m=pt[2].padStart(2,'0'),y=pt[3],dt=new Date(`${y}-${m}-${d}T12:00:00Z`);
+  if(dt.getUTCFullYear()===Number(y)&&dt.getUTCMonth()+1===Number(m)&&dt.getUTCDate()===Number(d))return `${y}-${m}-${d}`;
+  return s;
+ }
+ return s;
+}
 export function validateInventoryBalance(stock,entry,out){
  if(typeof stock!=='number'||!Number.isFinite(stock))return 'Stock atual não preenchido ou não numérico.';
  if(stock<0||stock>999999999||Math.abs(stock*1000-Math.round(stock*1000))>0.0001)return 'Stock atual fora dos limites suportados.';
@@ -55,7 +88,7 @@ export async function readInventoryWorkbook(file){
   }
   const value=cell=>{
    const v=cell.value;
-   if(v instanceof Date)return v.toISOString().slice(0,10);
+   if(v instanceof Date)return parseExcelDate(v);
    if(v&&typeof v==='object'){
     if('formula'in v||'sharedFormula'in v)return v.result??cachedNumbers.get(cell.address)??null;
     if(v.richText)return v.richText.map(p=>p.text).join('');
@@ -86,7 +119,7 @@ export async function readInventoryWorkbook(file){
    const parts=[spec.size?(sheet.name==='Camisolas'?'Camisola':'Chapéu'):null,clean(description),detail,sheet.name==='Materiais IEC sem Logotipo'?'Sem logótipo':null].filter(Boolean);
    const stock=read(row,'Stock Atual'),entry=read(row,'Entrada Quantidade Unitário'),out=read(row,'Saída em stock','Saída de stock');
    let issue=validateInventoryBalance(stock,entry,out);
-   const expiry=read(row,'Data de Validade');if(expiry!=null&&!(typeof expiry==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(expiry)))issue='Validade não reconhecida; confirmar antes de disponibilizar.';
+   const rawExpiry=read(row,'Data de Validade');const expiry=parseExcelDate(rawExpiry);if(expiry!=null&&!(typeof expiry==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(expiry)))issue='Validade não reconhecida; confirmar antes de disponibilizar.';
    const rawLocation=read(row,'Localização','Localizaçã'),location=normalizeInventoryLocation(rawLocation);
    const discontinued=read(row,'Descontinuado?');if(discontinued&& !['nao','não','0','false'].includes(key(discontinued)))issue='Material assinalado como descontinuado no ficheiro.';
    const minimum=read(row,'Stock Mínimo');if(minimum!=null&&(typeof minimum!=='number'||minimum<0||minimum>999999999))issue='Stock mínimo inválido.';

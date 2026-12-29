@@ -232,9 +232,13 @@ export function DateTimeField({label, name, value, onChange, min, required, alig
       </button>
     </div>
     <input type="hidden" name={name} value={value}/>
-    <span className={`date-time-hint ${touched && error ? 'is-error' : ''}`} id={`${id}-hint`}>
-      {touched && error ? error : withTime ? 'Dia/mês/ano · Horário de 24 horas' : 'Dia/mês/ano'}
-    </span>
+    {(touched && error) ? (
+      <span className="date-time-hint is-error" id={`${id}-hint`} role="alert">{error}</span>
+    ) : withTime ? (
+      <span className="date-time-hint" id={`${id}-hint`}>Horário de 24 horas</span>
+    ) : (
+      <span className="sr-only" id={`${id}-hint`}>Formato dd/mm/aaaa</span>
+    )}
     {open && <section ref={panel} popover="manual" className="date-time-popup" id={`${id}-calendar`} role="dialog"
       aria-modal="false" aria-label={`Calendário: ${label}`}>
       <div className="date-picker-heading"><span><CalendarDays size={15}/> Escolher data</span>

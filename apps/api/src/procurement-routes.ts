@@ -244,7 +244,7 @@ export async function procurementRoutes(app:FastifyInstance){
   const [items,events,attachments,govRow]=await Promise.all([
    pool.query('SELECT * FROM procurement_items WHERE requisition_id=$1 ORDER BY position',[id]),
    pool.query('SELECT e.*,u.name actor FROM procurement_events e JOIN users u ON u.id=e.actor_id WHERE e.requisition_id=$1 ORDER BY e.id DESC',[id]),
-   pool.query('SELECT a.id,a.original_name,a.mime,a.size,a.created_at,u.name actor FROM procurement_attachments a JOIN users u ON u.id=a.actor_id WHERE a.requisition_id=$1 ORDER BY a.id',[id]),
+   pool.query('SELECT a.id,a.original_name,a.mime,a.size,a.created_at,a.doc_category,a.supplier_name,a.supplier_nif,a.quoted_value,a.is_selected,u.name actor FROM procurement_attachments a JOIN users u ON u.id=a.actor_id WHERE a.requisition_id=$1 ORDER BY a.id',[id]),
    pool.query('SELECT * FROM procurement_governance_rules WHERE id=true')
   ]);
   const rules=govRow.rows[0],governanceAlerts:string[]=[];
@@ -259,23 +259,79 @@ export async function procurementRoutes(app:FastifyInstance){
  });
  app.post('/api/procurement/requisitions/:id/attachments',async request=>{
   const actor=requireUser(request),id=idOf(request),req=await visible(pool,actor.id,id);
-  if(req.requester_id!==actor.id||!['draft','returned'].includes(req.status))fail(403,'Só pode anexar documentos ao seu rascunho ou a uma requisição devolvida.');
-  const part=await request.file();if(!part)fail(400,'Selecione um documento.');const buffer=await part.toBuffer();
+  const canOwnerUpload=req.requester_id===actor.id&&['draft','returned'].includes(req.status);
+  const canStaffUpload=['validation','administrative_review','financial_review','awaiting_authorization','authorized','in_acquisition','in_reception','completed'].includes(req.status)&&(
+   await roleGrant(pool,actor.id,'department_manager',req.department_id)||
+   await roleGrant(pool,actor.id,'administrative',req.department_id)||
+   await roleGrant(pool,actor.id,'finance',req.department_id)||
+   await roleGrant(pool,actor.id,'authorizer',req.department_id)||
+   await roleGrant(pool,actor.id,'procurement',req.department_id)||
+   await roleGrant(pool,actor.id,'receiver',req.department_id)
+  );
+  if(!canOwnerUpload&&!canStaffUpload)fail(403,'Não tem permissão para anexar documentos neste estado da requisição.');
+  let buffer:Buffer|null=null,rawName='documento.pdf';
+  const fields:Record<string,string>={};
+  for await(const part of request.parts()){
+   if(part.type==='file'){
+    if(!buffer){buffer=await part.toBuffer();rawName=part.filename||'documento.pdf';}
+    else{await part.toBuffer();}
+   }else{
+    fields[part.fieldname]=String(part.value??'').trim();
+   }
+  }
+  if(!buffer)fail(400,'Selecione um documento.');
+  const docCategory=(['proforma','final_invoice','receipt','other'].includes(fields.doc_category)?fields.doc_category:'other');
+  const supplierName=fields.supplier_name?fields.supplier_name.slice(0,180):null;
+  const supplierNif=fields.supplier_nif?fields.supplier_nif.slice(0,40):null;
+  const parsedVal=fields.quoted_value?Number(fields.quoted_value.replace(',','.')):null;
+  const quotedValue=parsedVal!==null&&Number.isFinite(parsedVal)&&parsedVal>=0?parsedVal:null;
   const mime=await documentMime(buffer);
-  const dir=path.join(uploadDir(),'procurement'),stored=token(),original=path.basename(part.filename).slice(0,180);await mkdir(dir,{recursive:true});await writeFile(path.join(dir,stored),buffer,{flag:'wx',mode:0o600});
-  try{await transaction(async db=>{await procurementActorLock(db,request);const current=await visible(db,actor.id,id,true);if(current.requester_id!==actor.id||!['draft','returned'].includes(current.status))fail(409,'O estado da requisição mudou antes de guardar o documento.');await db.query('INSERT INTO procurement_attachments(requisition_id,actor_id,stored_name,original_name,mime,size) VALUES($1,$2,$3,$4,$5,$6)',[id,actor.id,stored,original,mime,buffer.length]);await recordEvent(db,actor.id,id,'attachment',current.status,current.status,'Documento anexado.',{name:original});});}catch(error){await unlink(path.join(dir,stored));throw error;}
+  const dir=path.join(uploadDir(),'procurement'),stored=token(),original=path.basename(rawName).slice(0,180);await mkdir(dir,{recursive:true});await writeFile(path.join(dir,stored),buffer,{flag:'wx',mode:0o600});
+  try{
+   await transaction(async db=>{
+    await procurementActorLock(db,request);
+    const current=await visible(db,actor.id,id,true);
+    await db.query(
+     'INSERT INTO procurement_attachments(requisition_id,actor_id,stored_name,original_name,mime,size,doc_category,supplier_name,supplier_nif,quoted_value) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+     [id,actor.id,stored,original,mime,buffer!.length,docCategory,supplierName,supplierNif,quotedValue]
+    );
+    const catLabel=docCategory==='proforma'?'Fatura pró-forma':docCategory==='final_invoice'?'Fatura final':docCategory==='receipt'?'Recibo':'Documento';
+    await recordEvent(db,actor.id,id,'attachment',current.status,current.status,`${catLabel} anexada${supplierName?` (${supplierName})`:''}.`,{name:original,doc_category:docCategory,supplier_name:supplierName,quoted_value:quotedValue});
+   });
+  }catch(error){await unlink(path.join(dir,stored));throw error;}
   return {message:'Documento anexado.'};
+ });
+ app.post('/api/procurement/attachments/:id/select-quote',async request=>{
+  const actor=requireUser(request),id=idOf(request);
+  const file=(await pool.query('SELECT * FROM procurement_attachments WHERE id=$1',[id])).rows[0];
+  if(!file)fail(404,'Documento inexistente.');
+  if(file.doc_category!=='proforma')fail(400,'Apenas faturas pró-forma podem ser selecionadas como proposta vencedora.');
+  const req=await visible(pool,actor.id,file.requisition_id);
+  const allowed=await roleGrant(pool,actor.id,'procurement',req.department_id)||await roleGrant(pool,actor.id,'authorizer',req.department_id)||await roleGrant(pool,actor.id,'administrative',req.department_id)||await roleGrant(pool,actor.id,'finance',req.department_id);
+  if(!allowed)fail(403,'Não tem permissão para selecionar a proposta vencedora.');
+  await transaction(async db=>{
+   await db.query('UPDATE procurement_attachments SET is_selected=false WHERE requisition_id=$1 AND doc_category=$2',[file.requisition_id,'proforma']);
+   await db.query('UPDATE procurement_attachments SET is_selected=true WHERE id=$1',[id]);
+   await recordEvent(db,actor.id,file.requisition_id,'quote_selected',req.status,req.status,`Proposta selecionada: ${file.supplier_name||file.original_name}.`,{document_id:id,supplier_name:file.supplier_name,quoted_value:file.quoted_value});
+  });
+  return {message:'Proposta vencedora selecionada.'};
  });
  app.get('/api/procurement/attachments/:id',async(request,reply)=>{
   const actor=requireUser(request),id=idOf(request),file=(await pool.query('SELECT * FROM procurement_attachments WHERE id=$1',[id])).rows[0];if(!file)fail(404,'Documento inexistente.');
   await visible(pool,actor.id,file.requisition_id);
-  await audit(pool,actor.id,'download','procurement_document_access',file.requisition_id,{document_id:id});
-  return reply.type(file.mime).header('Content-Disposition',`attachment; filename*=UTF-8''${encodeURIComponent(file.original_name)}`).header('Content-Security-Policy',"default-src 'none'; sandbox").send(await readFile(path.join(uploadDir(),'procurement',file.stored_name)));
+  const inline=(request.query as Record<string,string|undefined>)?.inline==='1';
+  await audit(pool,actor.id,'download','procurement_document_access',file.requisition_id,{document_id:id,inline});
+  const disposition=inline&&file.mime==='application/pdf'?'inline':'attachment';
+  return reply.type(file.mime).header('Content-Disposition',`${disposition}; filename*=UTF-8''${encodeURIComponent(file.original_name)}`).header('Content-Security-Policy',"default-src 'self' 'unsafe-inline'; frame-ancestors 'self'").send(await readFile(path.join(uploadDir(),'procurement',file.stored_name)));
  });
  app.get('/api/procurement/requisitions/:id/pdf',async(request,reply)=>{
   const actor=requireUser(request),id=idOf(request),req=await visible(pool,actor.id,id);
   const items=(await pool.query('SELECT * FROM procurement_items WHERE requisition_id=$1 ORDER BY position',[id])).rows;
   const events=(await pool.query('SELECT e.*,u.name actor FROM procurement_events e JOIN users u ON u.id=e.actor_id WHERE e.requisition_id=$1 ORDER BY e.id',[id])).rows;
+  const attachments=(await pool.query('SELECT * FROM procurement_attachments WHERE requisition_id=$1 ORDER BY id',[id])).rows;
+  const selectedQuote=attachments.find((a:any)=>a.doc_category==='proforma'&&a.is_selected);
+  const proformas=attachments.filter((a:any)=>a.doc_category==='proforma');
+  const authEvent=[...events].reverse().find((e:any)=>e.from_status==='awaiting_authorization'&&e.action==='advance');
   const {doc,margin,drawSignature,finish}=createLetterheadPdf({
    serviceSubtitle:'Serviços de Gestão Administrativo, Financeiro e Patrimonial',
    margin:54,
@@ -285,10 +341,11 @@ export async function procurementRoutes(app:FastifyInstance){
   const num=String(req.id).padStart(3,'0');
   const contentWidth=doc.page.width-margin*2;
 
-  // Bloco destinatário (alinhado à esquerda, igual ao modelo oficial)
+  // Bloco destinatário (prioriza o fornecedor vencedor da consulta ao mercado)
   doc.font('Helvetica').fontSize(10.5).fillColor('#0f172a').text('À',margin,doc.y);
-  doc.moveDown(0.5).font('Helvetica-Bold').text(req.supplier_name||req.department||'Fornecedor / Destinatário');
-  doc.moveDown(0.4).font('Helvetica').text('Praia');
+  doc.moveDown(0.5).font('Helvetica-Bold').text(selectedQuote?.supplier_name||req.supplier_name||req.department||'Fornecedor / Destinatário');
+  if(selectedQuote?.supplier_nif)doc.font('Helvetica').fontSize(9.5).text(`NIF: ${selectedQuote.supplier_nif}`);
+  doc.moveDown(0.4).font('Helvetica').fontSize(10.5).text('Praia');
 
   // Título oficial centrado, negrito e sublinhado
   doc.moveDown(2.2).font('Helvetica-Bold').fontSize(12).fillColor('#0f172a').text(`REQUISIÇÃO Nº ${num}/INSP/${year}`,margin,doc.y,{width:contentWidth,align:'center',underline:true});
@@ -315,25 +372,116 @@ export async function procurementRoutes(app:FastifyInstance){
   // Data por extenso
   doc.moveDown(2.2).font('Helvetica').fontSize(10.5).text(`Instituto Nacional de Saúde Pública na Praia, ${longDate}.`,margin,doc.y,{width:contentWidth,align:'left'});
 
-  // Bloco de assinatura + C/C
-  drawSignature('A Responsável do Serviço',req.requester||'','C/C: Gabinete do Presidente do INSP');
-
-  // Anexo interno opcional com histórico de tramitação (em nova página)
-  if(events.length>0){
-   doc.addPage();
-   doc.font('Helvetica-Bold').fontSize(12).fillColor('#0e4268').text(`ANEXO INTERNO · TRAMITAÇÃO (${req.code})`,margin,doc.y,{width:contentWidth});
-   doc.moveDown(0.6).font('Helvetica').fontSize(9.5).fillColor('#334155')
-    .text(`Estado atual: ${procurementStatuses[req.status as keyof typeof procurementStatuses]}`)
-    .text(`Prioridade: ${procurementPriorities[req.priority as keyof typeof procurementPriorities]}`)
-    .text(`Serviço / Origem: ${req.origin_unit_name||req.department||'Não indicado'}`)
-    .text(`Valor estimado: ${req.estimated_value===null?'Não indicado':`${req.estimated_value} CVE`}`);
-   doc.moveDown(1).font('Helvetica-Bold').fontSize(10.5).fillColor('#0f172a').text('Histórico de tramitação');
-   for(const event of events){
-    doc.moveDown(0.35).font('Helvetica').fontSize(9).fillColor('#334155').text(`${new Intl.DateTimeFormat('pt-PT',{timeZone:'Atlantic/Cape_Verde',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(event.created_at))} · ${event.actor} · ${event.action}${event.note?` · ${event.note}`:''}`);
-   }
-   doc.moveDown(1.4).font('Helvetica-Oblique').fontSize(8.5).fillColor('#64748b').text('Este anexo regista a tramitação interna. A aprovação interna não constitui adjudicação, contrato ou autorização de pagamento.');
+  // Bloco de assinatura: reflete a entidade autorizadora após aprovação da Presidência
+  if(authEvent){
+   drawSignature('A Presidente do INSP',authEvent.actor||'','C/C: Gabinete do Presidente do INSP');
+  }else{
+   drawSignature('A Responsável do Serviço',req.requester||'','C/C: Gabinete do Presidente do INSP');
   }
 
-  return reply.type('application/pdf').header('Content-Disposition',`attachment; filename="${req.code}.pdf"`).send(await finish());
+  // Anexo interno com referências das etapas, pró-formas e histórico
+  doc.addPage();
+  doc.font('Helvetica-Bold').fontSize(12).fillColor('#0f3a52').text(`ANEXO INTERNO · TRAMITAÇÃO (${req.code})`,margin,doc.y,{width:contentWidth});
+  doc.moveDown(0.6).font('Helvetica').fontSize(9.5).fillColor('#334155')
+   .text(`Estado atual: ${procurementStatuses[req.status as keyof typeof procurementStatuses]}`)
+   .text(`Prioridade: ${procurementPriorities[req.priority as keyof typeof procurementPriorities]}`)
+   .text(`Serviço / Origem: ${req.origin_unit_name||req.department||'Não indicado'}`)
+   .text(`Valor estimado: ${req.estimated_value===null?'Não indicado':`${req.estimated_value} CVE`}`);
+  const stockCheckLabels:Record<string,string>={
+   pending:'Pendente',available:'Disponível',partial:'Parcialmente disponível',unavailable:'Indisponível',not_applicable:'Não aplicável',
+  };
+  const eventActionLabels:Record<string,string>={
+   created:'Criada',
+   updated:'Atualizada',
+   submitted:'Submetida',
+   resubmitted:'Reenviada após correção',
+   stock_check:'Verificação de stock',
+   advance:'Validada e encaminhada',
+   return:'Devolvida para correção',
+   returned:'Devolvida para correção',
+   reject:'Indeferida',
+   rejected:'Indeferida',
+   cancel:'Cancelada',
+   cancelled:'Cancelada',
+   budget_reference:'Referência financeira / cabimento',
+   authorization_reference:'Referência de autorização interna',
+   procurement_reference:'Referência de aquisição',
+   reception_note:'Informação da receção',
+   attachment:'Documento anexado',
+   quote_selected:'Proposta selecionada',
+  };
+  doc.moveDown(0.8).font('Helvetica-Bold').fontSize(10.5).fillColor('#0f172a').text('Referências de controlo e execução');
+  doc.moveDown(0.25).font('Helvetica').fontSize(9.5).fillColor('#334155')
+   .text(`Verificação de stock: ${stockCheckLabels[req.stock_check]||'Pendente'}${req.stock_check_note?` — ${req.stock_check_note}`:''}`)
+   .text(`Referência financeira / cabimento: ${req.budget_reference||'—'}`)
+   .text(`Referência de autorização interna: ${req.authorization_reference||'—'}`)
+   .text(`Referência de aquisição: ${req.procurement_reference||'—'}`)
+   .text(`Informação da receção: ${req.reception_note||'—'}`);
+  if(proformas.length>0){
+   doc.moveDown(0.8).font('Helvetica-Bold').fontSize(10.5).fillColor('#0f172a').text(`Faturas Pró-forma / Cotações (${proformas.length})`);
+   for(const q of proformas){
+    doc.moveDown(0.25).font('Helvetica').fontSize(9).fillColor('#334155')
+     .text(`• ${q.supplier_name||q.original_name}${q.supplier_nif?` (NIF ${q.supplier_nif})`:''}${q.quoted_value!=null?` — ${q.quoted_value} CVE`:''}${q.is_selected?' [SELECIONADA]':''}`);
+   }
+  }
+  if(events.length>0){
+   doc.moveDown(0.9).font('Helvetica-Bold').fontSize(10.5).fillColor('#0f172a').text('Histórico de tramitação');
+   for(const event of events){
+    const actionLabel=eventActionLabels[event.action]||event.action;
+    doc.moveDown(0.3).font('Helvetica').fontSize(9).fillColor('#334155').text(`${new Intl.DateTimeFormat('pt-PT',{timeZone:'Atlantic/Cape_Verde',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(event.created_at))} · ${event.actor} · ${actionLabel}${event.note?` · ${event.note}`:''}`);
+   }
+  }
+  doc.moveDown(1.4).font('Helvetica-Oblique').fontSize(8.5).fillColor('#64748b').text('Este anexo regista a tramitação interna. A aprovação interna não constitui adjudicação, contrato ou autorização de pagamento.');
+
+  const inline=(request.query as Record<string,string|undefined>)?.inline==='1';
+  return reply.type('application/pdf').header('Content-Disposition',`${inline?'inline':'attachment'}; filename="${req.code}.pdf"`).send(await finish());
+ });
+ app.get('/api/procurement/requisitions/:id/delivery-guide.pdf',async(request,reply)=>{
+  const actor=requireUser(request),id=idOf(request),req=await visible(pool,actor.id,id);
+  const items=(await pool.query('SELECT * FROM procurement_items WHERE requisition_id=$1 ORDER BY position',[id])).rows;
+  const events=(await pool.query('SELECT e.*,u.name actor FROM procurement_events e JOIN users u ON u.id=e.actor_id WHERE e.requisition_id=$1 ORDER BY e.id',[id])).rows;
+  const deliverEvent=[...events].reverse().find((e:any)=>['in_reception','in_acquisition'].includes(e.from_status)&&e.action==='advance');
+  const delivererName=deliverEvent?.actor||actor.name||'';
+  const {doc,margin,drawDualSignature,finish}=createLetterheadPdf({
+   serviceSubtitle:'Serviços de Gestão Administrativo, Financeiro e Patrimonial',
+   margin:54,
+  });
+  const year=new Date(req.updated_at||req.created_at).toLocaleString('en-CA',{timeZone:'Atlantic/Cape_Verde',year:'numeric'});
+  const longDate=formatLongDatePt(new Date().toISOString());
+  const num=String(req.id).padStart(2,'0');
+  const contentWidth=doc.page.width-margin*2;
+  const kindLabel=req.request_type==='goods'?'Material':'Serviços';
+
+  doc.font('Helvetica').fontSize(10.5).fillColor('#0f172a').text('À',margin,doc.y);
+  doc.moveDown(0.35).font('Helvetica-Bold').text(req.requester||'Destinatário');
+  doc.moveDown(0.25).font('Helvetica').text('Praia');
+
+  doc.moveDown(2.2).font('Helvetica-Bold').fontSize(12).fillColor('#0f172a')
+   .text(`Guia de Entrega de ${kindLabel} Nº ${num}/INSP/${year}`,margin,doc.y,{width:contentWidth,align:'center',underline:true});
+
+  doc.moveDown(1.8).font('Helvetica-Bold').fontSize(10.5)
+   .text('O Serviço de Gestão Administrativo, Financeiro e Patrimonial do INSP, ',{width:contentWidth,align:'justify',lineGap:4,continued:true})
+   .font('Helvetica').text('vem por esta via, proceder a entrega dos seguintes materiais:');
+
+  doc.moveDown(1.0);
+  if(items.length>0){
+   for(const item of items){
+    const qty=String(item.quantity).replace(/\.000$/,'');
+    const line=`•  ${qty} ${item.unit} — ${item.description}${item.specifications?` (${item.specifications})`:''};`;
+    doc.font('Helvetica').fontSize(10).text(line,{width:contentWidth,indent:14,lineGap:4});
+   }
+  }else{
+   doc.font('Helvetica').fontSize(10).text(`•  Referente a «${req.title}» (${req.code}).`,{width:contentWidth,indent:14});
+  }
+  if(req.reception_note){
+   doc.moveDown(1.0).font('Helvetica-Oblique').fontSize(9.5).fillColor('#475569').text(`Observação da entrega: ${req.reception_note}`,{width:contentWidth}).fillColor('#0f172a');
+  }
+
+  doc.moveDown(2.4).font('Helvetica').fontSize(10.5).text(`Instituto Nacional de Saúde Pública na Praia, ${longDate}.`,margin,doc.y,{width:contentWidth,align:'left'});
+
+  drawDualSignature('Entreguei',delivererName,'Recebi',req.requester||'','C/C: Coordenadora dos SGAFP');
+
+  const inline=(request.query as Record<string,string|undefined>)?.inline==='1';
+  return reply.type('application/pdf').header('Content-Disposition',`${inline?'inline':'attachment'}; filename="Guia-Entrega-${req.code}.pdf"`).send(await finish());
  });
 }

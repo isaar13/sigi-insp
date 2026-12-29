@@ -5,7 +5,7 @@ async function login(page:Page,alias='admin'){
  await page.getByLabel('E-mail institucional',{exact:true}).fill(`${alias}@insp.test`);
  await page.getByLabel('Palavra-passe',{exact:true}).fill('INSP-Teste-2026!');
  await page.getByRole('button',{name:'Entrar na plataforma'}).click();
- await page.getByRole('link',{name:/Abrir Transportes/}).click();await expect(page.getByRole('heading',{name:'Gestão de viaturas do INSP',exact:true})).toBeVisible();await expect(page.locator('.dashboard-stats .stat').first()).toBeVisible();
+ await page.locator('a[href="/transportes"].module-card').click();await expect(page.getByRole('heading',{name:'Gestão de viaturas do INSP',exact:true})).toBeVisible();await expect(page.locator('.dashboard-stats .stat').first()).toBeVisible();
 }
 const localInput=(hours:number)=>{const [date,time]=new Date(Date.now()+hours*3600000-3600000).toISOString().slice(0,16).split('T');return `${date.split('-').reverse().join('/')} · ${time}`;};
 
@@ -18,8 +18,8 @@ for(const width of [375,768,1280]){
   await expect(page.locator('.content')).toHaveCSS('opacity','1');
   await expect(page.locator('.content')).toHaveCSS('filter','none');
   await expect(page.locator('.menu-scrim')).not.toBeVisible();
-  if(width<768)await expect(page.getByRole('button',{name:'Abrir menu'})).toBeVisible();
-  else await expect(page.getByRole('button',{name:'Abrir menu'})).not.toBeVisible();
+  if(width<1024)await expect(page.getByRole('button',{name:'Menu',exact:true})).toBeVisible();
+  else await expect(page.getByRole('button',{name:'Menu',exact:true})).not.toBeVisible();
   const contrast=await page.locator('.stat p,.stat-top,.muted,.fleet-hint,.vehicle-details dt,.status,.count,footer').evaluateAll(nodes=>{
    const rgb=(value:string)=>value.match(/[\d.]+/g)!.map(Number);
    const luminance=(color:number[])=>color.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);}).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
@@ -63,7 +63,7 @@ for(const width of [375,768,1280]){
   await page.getByRole('link',{name:/Viagens em curso:/}).click();
   await expect(page).toHaveURL(/\/operacoes\?estado=in_progress$/);
   await expect(page.getByRole('button',{name:'Em curso',exact:true})).toHaveAttribute('aria-pressed','true');
-  if(width<768){await page.getByRole('button',{name:'Abrir menu'}).click();await page.getByRole('link',{name:'Calendário',exact:true}).click();}
+  if(width<1024){await page.getByRole('button',{name:'Menu',exact:true}).click();await page.getByRole('link',{name:'Calendário',exact:true}).click();}
   else await page.getByRole('link',{name:'Calendário',exact:true}).click();
   await expect(page.getByRole('group',{name:'Calendário de reservas'})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
@@ -144,7 +144,7 @@ test('estados vazios e skeletons não removem a navegação',async({page})=>{
  await page.goto('/entrar');
  await expect(page.getByRole('status',{name:'A carregar Plataforma Integrada de Gestão Institucional do INSP…'})).toBeVisible();
  await page.getByLabel('E-mail institucional',{exact:true}).fill('admin@insp.test');await page.getByLabel('Palavra-passe',{exact:true}).fill('INSP-Teste-2026!');await page.getByRole('button',{name:'Entrar na plataforma'}).click();
- await page.getByRole('link',{name:/Abrir Transportes/}).click();await expect(page.getByRole('heading',{name:'Gestão de viaturas do INSP'})).toBeVisible();
+ await page.locator('a[href="/transportes"].module-card').click();await expect(page.getByRole('heading',{name:'Gestão de viaturas do INSP'})).toBeVisible();
  await expect(page.getByRole('heading',{name:'Sem alertas',exact:true})).toBeVisible();
  await page.getByRole('link',{name:/Disponíveis agora:/}).click();
  await expect(page.locator('.page-skeleton')).toBeVisible();
@@ -158,12 +158,12 @@ test('estados vazios e skeletons não removem a navegação',async({page})=>{
 
 test('administração alterna bloqueio e aviso e o pedido fora do prazo continua sujeito a aprovação',async({page})=>{
  await login(page);
- await page.getByRole('link',{name:'Administração',exact:true}).click();
+ await page.getByRole('button',{name:'Aplicações e departamentos',exact:true}).click();await page.locator('.ephem-grid').getByRole('button',{name:'Administração',exact:true}).click();
  const checkbox=page.getByRole('checkbox',{name:/Bloquear pedidos fora do prazo/});
  await expect(checkbox).toBeChecked();await checkbox.uncheck();
  await page.getByRole('button',{name:'Guardar configurações'}).click();
  await expect(page.getByRole('status')).toContainText('Configurações atualizadas.');
- await page.getByRole('button',{name:'Aplicações e departamentos',exact:true}).click();await page.locator('.app-launcher-tile-grid').getByRole('button',{name:/Transportes/}).click();
+ await page.getByRole('button',{name:'Aplicações e departamentos',exact:true}).click();await page.locator('.ephem-grid').getByRole('button',{name:/Transportes/}).click();
  await page.getByRole('button',{name:'Novo pedido',exact:true}).click();
  await page.getByLabel('Saída prevista',{exact:true}).fill(localInput(2));
  await page.getByLabel('Regresso previsto',{exact:true}).fill(localInput(4));
@@ -175,6 +175,6 @@ test('administração alterna bloqueio e aviso e o pedido fora do prazo continua
  await expect(page.getByRole('dialog')).not.toBeVisible();
  await page.getByRole('link',{name:'Pedidos de viatura',exact:true}).click();
  await expect(page.getByRole('row').filter({hasText:'Pedido com aviso de antecedência'}).locator('.status')).toHaveText('Pendente');
- await page.getByRole('link',{name:'Administração',exact:true}).click();await checkbox.check();await page.getByRole('button',{name:'Guardar configurações'}).click();
+ await page.getByRole('button',{name:'Aplicações e departamentos',exact:true}).click();await page.locator('.ephem-grid').getByRole('button',{name:'Administração',exact:true}).click();await checkbox.check();await page.getByRole('button',{name:'Guardar configurações'}).click();
  await expect(page.getByRole('status')).toContainText('Configurações atualizadas.');
 });

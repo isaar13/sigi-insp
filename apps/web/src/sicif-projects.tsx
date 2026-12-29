@@ -16,7 +16,7 @@ import {
   type SicifProjectRecord,
 } from '../../../packages/shared/sicif-projects.js';
 import {api, day, field, money} from './api.js';
-import {Dialog, Empty} from './ui.js';
+import {ActionIconButton, ActionRow, BaseFormModal, Dialog, Empty, PaginationBar, ViewSwitcher, paginateItems, usePersistentView} from './ui.js';
 import {DateField} from './date-time-field.js';
 
 type Tab = 'dashboard' | 'projects' | 'pipeline' | 'products' | 'partners' | 'grants';
@@ -65,7 +65,12 @@ export function SicifProjectsPanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [modal, setModal] = useState<null | {kind: 'project'; item?: SicifProjectRecord} | {kind: 'products'; item: SicifProjectRecord}>(null);
+  const [modal, setModal] = useState<null | {kind: 'project'; item?: SicifProjectRecord} | {kind: 'products'; item: SicifProjectRecord} | {kind: 'new-product'}>(null);
+  const [projectView, setProjectView] = usePersistentView('insp-sicif-projects-view', 'table');
+  const [projectPage, setProjectPage] = useState(1);
+  const [projectPageSize, setProjectPageSize] = useState(12);
+  const [productStatusFilter, setProductStatusFilter] = useState('');
+  const [productSearch, setProductSearch] = useState('');
   const [formPilar, setFormPilar] = useState('');
   const [formEixo, setFormEixo] = useState('');
   const [projectProducts, setProjectProducts] = useState<SicifProductRecord[]>([]);
@@ -140,13 +145,13 @@ export function SicifProjectsPanel() {
   const activeEixo = sicifEixosANIS.find(e => e.nome === formEixo);
 
   return <section className="panel">
-    <div className="section-heading" style={{flexWrap: 'wrap', gap: '12px'}}>
+    <div className="section-heading service-module-head">
       <div>
         <span className="portal-tag">SICIF · GESTÃO DE PROJETOS DE INVESTIGAÇÃO</span>
         <h2 style={{marginTop: '6px'}}>Projetos de Investigação (INSP Monitor)</h2>
         <p className="muted">Portfólio científico integrado no SIGI-INSP: pilares estratégicos, eixos ANIS, execução física/financeira, produtos e parcerias.</p>
       </div>
-      <div className="process-toolbar" style={{flexWrap: 'wrap'}}>
+      <div className="service-module-actions">
         <a className="button secondary" href="/api/sicif/projects/export.xlsx"><FileSpreadsheet size={16}/> Excel</a>
         <a className="button secondary" href="/api/sicif/projects/export"><Download size={16}/> CSV</a>
         <a className="button secondary" href="/api/sicif/projects/report.pdf"><FileText size={16}/> Relatório PDF</a>
@@ -157,14 +162,14 @@ export function SicifProjectsPanel() {
     {error && <div className="inline-error" role="alert">{error}</div>}
     {notice && <div className="leave-day-preview" role="status">{notice}</div>}
 
-    {summary && <div className="area-kpi-grid" style={{marginTop: '14px'}}>
-      <article className={`area-kpi-card ${summary.total ? 'has-value' : ''}`}><strong>{summary.total}</strong><span>Projetos</span></article>
-      <article className={`area-kpi-card ${summary.active ? 'has-value' : ''}`}><strong>{summary.active}</strong><span>Em andamento</span></article>
-      <article className={`area-kpi-card ${summary.completed ? 'has-value' : ''}`}><strong>{summary.completed}</strong><span>Concluídos</span></article>
-      <article className={`area-kpi-card ${summary.avg_physical ? 'has-value' : ''}`}><strong>{summary.avg_physical}%</strong><span>Exec. física média</span></article>
-      <article className={`area-kpi-card ${summary.avg_financial ? 'has-value' : ''}`}><strong>{summary.avg_financial}%</strong><span>Exec. financeira</span></article>
-      <article className={`area-kpi-card ${summary.total_budget ? 'has-value' : ''}`}><strong>{money(summary.total_budget)}</strong><span>Orçamento total</span></article>
-      <article className={`area-kpi-card ${summary.products_total ? 'has-value' : ''}`}><strong>{summary.products_delivered}/{summary.products_total}</strong><span>Produtos entregues</span></article>
+    {summary && <div className="service-kpi-grid" style={{marginTop: '14px'}}>
+      <article className={`service-kpi-card ${summary.total ? 'has-value' : ''}`}><strong>{summary.total}</strong><span>Projetos</span></article>
+      <article className={`service-kpi-card ${summary.active ? 'has-value' : ''}`}><strong>{summary.active}</strong><span>Em andamento</span></article>
+      <article className={`service-kpi-card ${summary.completed ? 'has-value' : ''}`}><strong>{summary.completed}</strong><span>Concluídos</span></article>
+      <article className={`service-kpi-card ${summary.avg_physical ? 'has-value' : ''}`}><strong>{summary.avg_physical}%</strong><span>Exec. física média</span></article>
+      <article className={`service-kpi-card ${summary.avg_financial ? 'has-value' : ''}`}><strong>{summary.avg_financial}%</strong><span>Exec. financeira</span></article>
+      <article className={`service-kpi-card ${summary.total_budget ? 'has-value' : ''}`}><strong className="is-money">{money(summary.total_budget)}</strong><span>Orçamento total</span></article>
+      <article className={`service-kpi-card ${summary.products_total ? 'has-value' : ''}`}><strong>{summary.products_delivered}/{summary.products_total}</strong><span>Produtos entregues</span></article>
     </div>}
 
     <div className="equipment-group-counts" role="tablist" aria-label="Secções de Projetos SICIF" style={{marginBottom: '14px'}}>
@@ -207,7 +212,7 @@ export function SicifProjectsPanel() {
       </section>
     </div>}
 
-    {(tab === 'projects' || tab === 'pipeline') && <div className="process-filters" style={{marginBottom: '16px'}}>
+    {(tab === 'projects' || tab === 'pipeline') && <div className="service-filters-4" style={{marginBottom: '16px'}}>
       <label>Pesquisar<input type="search" placeholder="Código, nome, departamento ou linha…" value={search} onChange={e => setSearch(e.target.value)}/></label>
       <label>Estado<select value={estadoFilter} onChange={e => setEstadoFilter(e.target.value)}>
         <option value="">Todos</option>
@@ -223,31 +228,71 @@ export function SicifProjectsPanel() {
       </select></label>
     </div>}
 
-    {tab === 'projects' && (projects.length ? <div style={{overflowX: 'auto'}}>
-      <table className="data-table">
-        <thead>
-          <tr><th>Código / Projeto</th><th>Pilar / Eixo ANIS</th><th>Estado</th><th>Execução</th><th>Orçamento</th><th>Produtos</th><th/></tr>
-        </thead>
-        <tbody>
-          {projects.map(p => <tr key={p.id}>
-            <td><strong>{p.id} · {p.nome}</strong><div className="muted" style={{fontSize: '12px'}}>{p.departamento}{p.data_inicio ? ` · ${day(p.data_inicio)}` : ''}{p.data_termino ? ` – ${day(p.data_termino)}` : ''}</div></td>
-            <td style={{fontSize: '12px'}}>{p.pilar_estrategico || '—'}<div className="muted">{p.eixo_anis || ''}{p.linha_investigacao_anis ? ` · ${p.linha_investigacao_anis}` : ''}</div></td>
-            <td><span className={`process-state ${stateTone(p.estado_execucao)}`}>{p.estado_execucao}</span></td>
-            <td style={{minWidth: '130px', fontSize: '12px'}}>
-              <div>Física: <strong>{p.percentagem_execucao_fisica}%</strong></div>
-              <div style={{height: '5px', background: '#e2e8f0', borderRadius: '999px', overflow: 'hidden', margin: '3px 0 6px'}}><div style={{width: `${p.percentagem_execucao_fisica}%`, height: '100%', background: '#0e76bc'}}/></div>
-              <div>Fin.: <strong>{p.percentagem_execucao_financeira}%</strong></div>
-            </td>
-            <td style={{whiteSpace: 'nowrap'}}>{money(p.orcamento)}</td>
-            <td><button type="button" className="text-button" onClick={() => void openProducts(p)}>{p.produtos_count} produto(s)</button></td>
-            <td style={{whiteSpace: 'nowrap'}}>
-              {access?.can_write && <><button type="button" className="text-button" onClick={() => {setFormPilar(p.pilar_estrategico || ''); setFormEixo(p.eixo_anis || ''); setModal({kind: 'project', item: p});}}>Editar</button>
-              <button type="button" className="text-button" onClick={() => {if (confirm(`Remover projeto ${p.id}?`)) void runAction(() => api(`/api/sicif/projects/${p.id}`, {}, 'DELETE'), load);}}><Trash2 size={14}/></button></>}
-            </td>
-          </tr>)}
-        </tbody>
-      </table>
-    </div> : <Empty title="Sem projetos registados" text="Crie o primeiro projeto de investigação no SICIF."/>)}
+    {tab === 'projects' && (() => {
+      const paged = paginateItems(projects, projectPage, projectPageSize);
+      return <>
+        <div className="listing-toolbar-end">
+          <span className="muted" style={{fontSize: '12.5px'}}>{projects.length} {projects.length === 1 ? 'projeto' : 'projetos'}</span>
+          <ViewSwitcher view={projectView} onChange={setProjectView}/>
+        </div>
+        {projects.length ? (
+          projectView === 'table' ? <div className="table-scroll-responsive">
+            <table className="data-table data-table-compact">
+              <thead>
+                <tr><th>Projeto</th><th>Pilar / Eixo</th><th>Estado</th><th>Execução</th><th>Orçamento</th><th>Produtos</th><th className="action-col sticky-actions">Ações</th></tr>
+              </thead>
+              <tbody>
+                {paged.items.map(p => {
+                  const shortPilar = p.pilar_estrategico ? (p.pilar_estrategico.match(/Pilar\s*\d+/i)?.[0] || p.pilar_estrategico.slice(0, 22)) : '—';
+                  const shortEixo = p.eixo_anis ? (p.eixo_anis.match(/Eixo\s*\d+/i)?.[0] || p.eixo_anis.slice(0, 22)) : '';
+                  return <tr key={p.id}>
+                    <td style={{maxWidth: '280px'}}>
+                      <div className="table-clamp-2" title={`${p.id} · ${p.nome}`}><strong>{p.id}</strong> · {p.nome}</div>
+                      <small className="muted" style={{display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>{p.departamento}{p.data_inicio ? ` · ${day(p.data_inicio)}` : ''}</small>
+                    </td>
+                    <td style={{maxWidth: '150px', fontSize: '12px'}}>
+                      <div title={p.pilar_estrategico || undefined} style={{fontWeight: 600, color: '#334155'}}>{shortPilar}</div>
+                      {shortEixo && <div className="muted" title={`${p.eixo_anis || ''}${p.linha_investigacao_anis ? ` · ${p.linha_investigacao_anis}` : ''}`} style={{whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>{shortEixo}</div>}
+                    </td>
+                    <td style={{whiteSpace: 'nowrap'}}><span className={`process-state ${stateTone(p.estado_execucao)}`}>{p.estado_execucao}</span></td>
+                    <td style={{minWidth: '108px', fontSize: '12px', whiteSpace: 'nowrap'}}>
+                      <div>Fís. <strong>{p.percentagem_execucao_fisica}%</strong> · Fin. <strong>{p.percentagem_execucao_financeira}%</strong></div>
+                      <div style={{height: '5px', background: '#e2e8f0', borderRadius: '999px', overflow: 'hidden', marginTop: '4px'}}><div style={{width: `${p.percentagem_execucao_fisica}%`, height: '100%', background: '#0f3a52'}}/></div>
+                    </td>
+                    <td style={{whiteSpace: 'nowrap', fontSize: '12.5px'}}>{money(p.orcamento)}</td>
+                    <td style={{whiteSpace: 'nowrap'}}><button type="button" className="text-button" onClick={() => void openProducts(p)}>{p.produtos_count} prod.</button></td>
+                    <td className="action-col sticky-actions">
+                      {access?.can_write && <ActionRow>
+                        <ActionIconButton variant="edit" label={`Editar projeto ${p.id}`} onClick={() => {setFormPilar(p.pilar_estrategico || ''); setFormEixo(p.eixo_anis || ''); setModal({kind: 'project', item: p});}}/>
+                        <ActionIconButton variant="delete" label={`Eliminar projeto ${p.id}`} onClick={() => {if (confirm(`Remover projeto ${p.id}?`)) void runAction(() => api(`/api/sicif/projects/${p.id}`, {}, 'DELETE'), load);}}/>
+                      </ActionRow>}
+                    </td>
+                  </tr>;
+                })}
+              </tbody>
+            </table>
+          </div> : <div className="listing-cards-grid">
+            {paged.items.map(p => <article key={p.id} className="listing-card">
+              <div className="listing-card-head">
+                <span className="eyebrow" style={{margin: 0}}>{p.id}</span>
+                <span className={`process-state ${stateTone(p.estado_execucao)}`}>{p.estado_execucao}</span>
+              </div>
+              <strong className="listing-card-title">{p.nome}</strong>
+              <span className="listing-card-meta">{p.departamento || p.pilar_estrategico || '—'}</span>
+              <span className="listing-card-meta">Física: <strong>{p.percentagem_execucao_fisica}%</strong> · Fin.: {p.percentagem_execucao_financeira}% · {money(p.orcamento)}</span>
+              <div className="listing-card-foot">
+                <button type="button" className="text-button" onClick={() => void openProducts(p)}>{p.produtos_count} produto(s)</button>
+                {access?.can_write && <ActionRow>
+                  <ActionIconButton variant="edit" label={`Editar projeto ${p.id}`} onClick={() => {setFormPilar(p.pilar_estrategico || ''); setFormEixo(p.eixo_anis || ''); setModal({kind: 'project', item: p});}}/>
+                  <ActionIconButton variant="delete" label={`Eliminar projeto ${p.id}`} onClick={() => {if (confirm(`Remover projeto ${p.id}?`)) void runAction(() => api(`/api/sicif/projects/${p.id}`, {}, 'DELETE'), load);}}/>
+                </ActionRow>}
+              </div>
+            </article>)}
+          </div>
+        ) : <Empty title="Sem projetos registados" text="Crie o primeiro projeto de investigação no SICIF."/>}
+        <PaginationBar page={paged.page} pageCount={paged.pageCount} pageSize={paged.pageSize} total={paged.total} start={paged.start} end={paged.end} label="projetos" singularLabel="projeto" onPageChange={setProjectPage} onPageSizeChange={s => {setProjectPageSize(s); setProjectPage(1);}}/>
+      </>;
+    })()}
 
     {tab === 'pipeline' && <div className="dept-workspace-grid cols-3">
       {(['Não Iniciado', 'Iniciado', 'Em Andamento', 'Suspenso', 'Concluído', 'Cancelado'] as SicifEstadoExecucao[]).map(col => {
@@ -268,24 +313,93 @@ export function SicifProjectsPanel() {
       })}
     </div>}
 
-    {tab === 'products' && (products.length ? <div style={{overflowX: 'auto'}}>
-      <table className="data-table">
-        <thead><tr><th>Projeto</th><th>Produto / Output</th><th>Tipo de resultado</th><th>Entrega</th><th>Estado</th><th/></tr></thead>
-        <tbody>
-          {products.map(pr => <tr key={pr.id}>
-            <td><strong>{pr.project_id}</strong><div className="muted" style={{fontSize: '12px'}}>{pr.project_nome}</div></td>
-            <td><strong>{pr.nome_produto}</strong></td>
-            <td>{pr.tipo_resultado}</td>
-            <td>{pr.data_entrega ? day(pr.data_entrega) : '—'}</td>
-            <td><select aria-label={`Estado de ${pr.nome_produto}`} value={pr.estado_produto} style={{width: 'auto', minWidth: '150px', padding: '5px 8px', fontSize: '12px'}} onChange={e => {
-              const nextState = e.target.value as SicifEstadoProduto;
-              void runAction(() => api(`/api/sicif/products/${pr.id}`, {tipo_resultado: pr.tipo_resultado, nome_produto: pr.nome_produto, data_entrega: pr.data_entrega?.slice(0, 10) || null, estado_produto: nextState}, 'PATCH'), load);
-            }}>{sicifEstadosProduto.map(s => <option key={s} value={s}>{s}</option>)}</select></td>
-            <td><button type="button" className="text-button" onClick={() => void runAction(() => api(`/api/sicif/products/${pr.id}`, {}, 'DELETE'), load)}><Trash2 size={14}/></button></td>
-          </tr>)}
-        </tbody>
-      </table>
-    </div> : <Empty title="Sem produtos / outputs" text="Abra um projeto e adicione artigos, relatórios, bases de dados ou protocolos."/>)}
+    {tab === 'products' && (() => {
+      const statusColors: Record<string, string> = {
+        'Planeado': '#64748b',
+        'Em Elaboração': '#d97706',
+        'Submetido': '#2563eb',
+        'Em Revisão': '#ea580c',
+        'Publicado/Entregue': '#059669',
+      };
+      const counts = sicifEstadosProduto.map(s => ({
+        status: s,
+        count: products.filter(p => p.estado_produto === s).length,
+      }));
+      const totalProd = products.length;
+      const q = productSearch.trim().toLowerCase();
+      const filteredProducts = products.filter(p => {
+        if (productStatusFilter && p.estado_produto !== productStatusFilter) return false;
+        if (q && !`${p.project_id} ${p.project_nome || ''} ${p.nome_produto} ${p.tipo_resultado}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      return <div className="stack">
+        <div className="section-heading" style={{flexWrap: 'wrap', gap: '12px', marginBottom: 0}}>
+          <div>
+            <h3 style={{margin: 0}}>Produtos / Outputs</h3>
+            <p className="muted" style={{margin: '2px 0 0'}}>Resultados e entregas dos projetos de investigação</p>
+          </div>
+          {access?.can_write && projects.length > 0 && (
+            <button type="button" className="button primary" onClick={() => setModal({kind: 'new-product'})}>
+              <Plus size={16}/> Adicionar Produto
+            </button>
+          )}
+        </div>
+
+        <section className="panel" style={{background: '#f8fafc'}}>
+          <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px'}}>
+            <strong style={{fontSize: '13.5px', color: '#0f172a'}}>Pipeline de Produtos</strong>
+            <span className="muted" style={{fontSize: '12px'}}>{totalProd} {totalProd === 1 ? 'produto' : 'produtos'}</span>
+          </div>
+          <div style={{display: 'flex', height: '14px', borderRadius: '999px', overflow: 'hidden', background: '#e2e8f0'}}>
+            {totalProd > 0 && counts.filter(c => c.count > 0).map(c => (
+              <div key={c.status} title={`${c.status}: ${c.count}`} style={{width: `${(c.count / totalProd) * 100}%`, background: statusColors[c.status] || '#64748b'}}/>
+            ))}
+          </div>
+          <div style={{display: 'flex', flexWrap: 'wrap', gap: '14px', marginTop: '10px', fontSize: '12px', color: '#475569'}}>
+            {counts.map(c => (
+              <span key={c.status} style={{display: 'inline-flex', alignItems: 'center', gap: '6px'}}>
+                <span style={{width: '9px', height: '9px', borderRadius: '3px', background: statusColors[c.status] || '#64748b'}}/>
+                {c.status} <strong>({c.count})</strong>
+              </span>
+            ))}
+          </div>
+        </section>
+
+        <div style={{display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', justifyContent: 'space-between'}}>
+          <div style={{display: 'flex', flexWrap: 'wrap', gap: '6px'}}>
+            <button type="button" className={productStatusFilter === '' ? 'button primary' : 'button secondary'} style={{padding: '6px 12px', fontSize: '12.5px'}} onClick={() => setProductStatusFilter('')}>Todos</button>
+            {sicifEstadosProduto.map(s => (
+              <button key={s} type="button" className={productStatusFilter === s ? 'button primary' : 'button secondary'} style={{padding: '6px 12px', fontSize: '12.5px'}} onClick={() => setProductStatusFilter(s)}>{s}</button>
+            ))}
+          </div>
+          <input type="search" value={productSearch} onChange={e => setProductSearch(e.target.value)} placeholder="Pesquisar produto ou projeto…" aria-label="Pesquisar produto ou projeto" style={{height: '38px', minWidth: '240px', maxWidth: '320px', flex: '1', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '0 12px', fontSize: '13px', background: '#fff'}}/>
+        </div>
+
+        {filteredProducts.length ? <div className="table-scroll-responsive">
+          <table className="data-table data-table-compact">
+            <thead><tr><th>Projeto</th><th>Tipo</th><th>Produto</th><th>Entrega</th><th>Estado</th><th className="action-col sticky-actions">Ações</th></tr></thead>
+            <tbody>
+              {filteredProducts.map(pr => <tr key={pr.id}>
+                <td style={{maxWidth: '230px'}}>
+                  <strong>{pr.project_id}</strong>
+                  <div className="muted table-clamp-2" title={pr.project_nome || undefined} style={{fontSize: '12px'}}>{pr.project_nome || '—'}</div>
+                </td>
+                <td style={{maxWidth: '140px', fontSize: '12.5px'}}>{pr.tipo_resultado}</td>
+                <td style={{maxWidth: '260px'}}>
+                  <div className="table-clamp-2" title={pr.nome_produto} style={{fontWeight: 600, color: '#0f172a'}}>{pr.nome_produto}</div>
+                </td>
+                <td style={{whiteSpace: 'nowrap', fontSize: '12.5px'}}>{pr.data_entrega ? day(pr.data_entrega) : '—'}</td>
+                <td><select aria-label={`Estado de ${pr.nome_produto}`} value={pr.estado_produto} style={{width: '155px', height: '34px', padding: '0 8px', fontSize: '12px', borderRadius: '7px', border: '1px solid #cbd5e1', background: '#fff'}} onChange={e => {
+                  const nextState = e.target.value as SicifEstadoProduto;
+                  void runAction(() => api(`/api/sicif/products/${pr.id}`, {tipo_resultado: pr.tipo_resultado, nome_produto: pr.nome_produto, data_entrega: pr.data_entrega?.slice(0, 10) || null, estado_produto: nextState}, 'PATCH'), load);
+                }}>{sicifEstadosProduto.map(s => <option key={s} value={s}>{s}</option>)}</select></td>
+                <td className="action-col sticky-actions"><ActionRow><ActionIconButton variant="delete" label={`Eliminar produto ${pr.id}`} onClick={() => void runAction(() => api(`/api/sicif/products/${pr.id}`, {}, 'DELETE'), load)}/></ActionRow></td>
+              </tr>)}
+            </tbody>
+          </table>
+        </div> : <Empty title="Sem produtos / outputs" text={totalProd ? 'Nenhum produto corresponde aos filtros selecionados.' : 'Clique em «+ Adicionar Produto» para registar artigos, relatórios, bases de dados ou protocolos.'}/>}
+      </div>;
+    })()}
 
     {tab === 'grants' && access?.can_manage_grants && <section className="panel">
       <h3>Permissões de Gestão de Projetos (Admin · Coordenador · Colaborador)</h3>
@@ -385,6 +499,38 @@ export function SicifProjectsPanel() {
         <div className="form-actions full"><button type="submit" className="button primary" disabled={busy}>Guardar projeto</button></div>
       </form>
     </Dialog>}
+
+    {modal?.kind === 'new-product' && <BaseFormModal
+      formId="sicif-new-product-form"
+      title="Adicionar Produto / Output"
+      subtitle="Associe um resultado ou entrega a um projeto de investigação."
+      module="SICIF · Investigação"
+      busy={busy}
+      error={error || undefined}
+      submitLabel="Adicionar Produto"
+      onClose={() => setModal(null)}
+      onSubmit={e => {
+        e.preventDefault(); const f = e.currentTarget;
+        const projId = field(f, 'project_id');
+        void runAction(() => api(`/api/sicif/projects/${projId}/products`, {
+          tipo_resultado: field(f, 'tipo_resultado'),
+          nome_produto: field(f, 'nome_produto'),
+          data_entrega: field(f, 'data_entrega') || null,
+          estado_produto: field(f, 'estado_produto') as SicifEstadoProduto,
+        }), async () => {setModal(null); await load();});
+      }}
+    >
+      <label className="full">Projeto de investigação
+        <select name="project_id" required>
+          <option value="">Selecione o projeto…</option>
+          {projects.map(p => <option key={p.id} value={p.id}>{p.id} · {p.nome}</option>)}
+        </select>
+      </label>
+      <label className="full">Nome do produto / output<input name="nome_produto" required minLength={2} placeholder="Ex.: Artigo científico, relatório técnico ou protocolo"/></label>
+      <label>Tipo de resultado<select name="tipo_resultado">{sicifTiposResultado.map(t => <option key={t} value={t}>{t}</option>)}</select></label>
+      <label>Estado<select name="estado_produto" defaultValue="Planeado">{sicifEstadosProduto.map(s => <option key={s} value={s}>{s}</option>)}</select></label>
+      <DateField label="Data prevista de entrega" name="data_entrega"/>
+    </BaseFormModal>}
 
     {modal?.kind === 'products' && <Dialog title={`Produtos · ${modal.item.id}`} module="SICIF · Investigação" busy={busy} error={error} onClose={() => setModal(null)}>
       <form className="form-grid" style={{marginBottom: '14px'}} onSubmit={e => {

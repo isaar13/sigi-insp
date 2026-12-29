@@ -29,17 +29,17 @@ export function drawLetterheadHeader(
 ) {
   const logoPath = path.resolve(process.cwd(), 'static/logo-insp.png');
   try {
-    doc.image(logoPath, margin, 34, {width: 112});
+    doc.image(logoPath, margin, 30, {width: 96});
   } catch {
-    doc.fillColor('#0e76bc').font('Helvetica-Bold').fontSize(18).text('INSP', margin, 38);
+    doc.fillColor('#0e76bc').font('Helvetica-Bold').fontSize(18).text('INSP', margin, 36);
   }
   doc
     .font('Helvetica-Oblique')
     .fontSize(8.5)
     .fillColor('#334155')
-    .text(serviceSubtitle, margin, 94, {width: 480});
-  doc.moveTo(margin, 110).lineTo(doc.page.width - margin, 110).strokeColor('#d7e3ee').lineWidth(0.75).stroke();
-  doc.y = 126;
+    .text(serviceSubtitle, margin, 106, {width: 480});
+  doc.moveTo(margin, 122).lineTo(doc.page.width - margin, 122).strokeColor('#d7e3ee').lineWidth(0.75).stroke();
+  doc.y = 138;
   doc.x = margin;
   doc.fillColor('#0f172a');
 }
@@ -48,6 +48,8 @@ export function drawLetterheadFooter(doc: PDFKit.PDFDocument, margin = 54) {
   const y = doc.page.height - 54;
   const savedY = doc.y;
   const savedX = doc.x;
+  const savedBottom = doc.page.margins.bottom;
+  doc.page.margins.bottom = 0;
   doc.save();
   doc.moveTo(margin, y - 10).lineTo(doc.page.width - margin, y - 10).strokeColor('#e2e8f0').lineWidth(0.6).stroke();
   doc
@@ -69,6 +71,7 @@ export function drawLetterheadFooter(doc: PDFKit.PDFDocument, margin = 54) {
       lineBreak: false,
     });
   doc.restore();
+  doc.page.margins.bottom = savedBottom;
   doc.y = savedY;
   doc.x = savedX;
 }
@@ -125,5 +128,35 @@ export function createLetterheadPdf(options: LetterheadOptions = {}) {
     return done;
   };
 
-  return {doc, margin, drawSignature, finish};
+  const drawDualSignature = (
+    leftTitle: string,
+    leftName: string,
+    rightTitle: string,
+    rightName: string,
+    ccLine?: string,
+  ) => {
+    const contentWidth = doc.page.width - margin * 2;
+    const colWidth = contentWidth / 2 - 24;
+    if (doc.y > doc.page.height - 190) doc.addPage();
+    const startY = doc.y + 24;
+    const leftX = margin;
+    const rightX = margin + contentWidth / 2 + 24;
+    const lineY = startY + 56;
+    doc.font('Helvetica-Bold').fontSize(10).fillColor('#0f172a')
+      .text(leftTitle, leftX, startY, {width: colWidth, align: 'center'})
+      .text(rightTitle, rightX, startY, {width: colWidth, align: 'center'});
+    doc.moveTo(leftX + 18, lineY).lineTo(leftX + colWidth - 18, lineY).strokeColor('#334155').lineWidth(0.75).stroke();
+    doc.moveTo(rightX + 18, lineY).lineTo(rightX + colWidth - 18, lineY).strokeColor('#334155').lineWidth(0.75).stroke();
+    doc.font('Helvetica').fontSize(9.5).fillColor('#1e293b')
+      .text(leftName ? `| ${leftName} |` : '', leftX, lineY + 8, {width: colWidth, align: 'center'})
+      .text(rightName ? `| ${rightName} |` : '', rightX, lineY + 8, {width: colWidth, align: 'center'});
+    doc.y = lineY + 42;
+    doc.x = margin;
+    if (ccLine) {
+      doc.font('Helvetica').fontSize(9.5).fillColor('#334155').text(ccLine, margin, doc.y, {width: contentWidth, align: 'left'});
+    }
+    doc.fillColor('#0f172a');
+  };
+
+  return {doc, margin, drawSignature, drawDualSignature, finish};
 }

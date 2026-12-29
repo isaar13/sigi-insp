@@ -5,7 +5,7 @@ async function signIn(page:Page,email:string,password:string,temporary=false){
  await page.getByLabel('E-mail institucional',{exact:true}).fill(email);
  await page.getByLabel('Palavra-passe',{exact:true}).fill(password);
  await page.getByRole('button',{name:'Entrar na plataforma'}).click();
- if(!temporary)await page.getByRole('link',{name:/Abrir Transportes/}).click();
+ if(!temporary)await page.locator('a[href="/transportes"].module-card').click();
  await expect(page.getByRole('heading',{name:temporary?'Escolha a sua palavra-passe':'Gestão de viaturas do INSP',exact:true})).toBeVisible();
 }
 

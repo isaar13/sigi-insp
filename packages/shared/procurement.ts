@@ -69,7 +69,17 @@ export interface ProcurementRequisition{
  version:number;created_at:string;updated_at:string;can_edit:boolean;can_act:boolean;
 }
 export interface ProcurementEvent{id:number;actor_id:number;actor:string;action:string;from_status:ProcurementStatus|null;to_status:ProcurementStatus|null;note:string;data:Record<string,unknown>;created_at:string}
-export interface ProcurementAttachment{id:number;original_name:string;mime:string;size:number;actor:string;created_at:string}
+export const procurementDocCategories={
+ proforma:'Fatura Pró-forma',
+ final_invoice:'Fatura Final',
+ receipt:'Recibo',
+ other:'Outro documento',
+} as const;
+export type ProcurementDocCategory=keyof typeof procurementDocCategories;
+export interface ProcurementAttachment{
+ id:number;original_name:string;mime:string;size:number;actor:string;created_at:string;
+ doc_category?:ProcurementDocCategory;supplier_name?:string|null;supplier_nif?:string|null;quoted_value?:number|null;is_selected?:boolean;
+}
 export interface ProcurementGovernanceRules{
  enforce_segregation:boolean;department_manager_limit:number|null;authorizer_limit:number|null;board_escalation_threshold:number|null;
  require_stock_check_for_goods:boolean;allow_same_user_override_in_test:boolean;proposal_reference:string;

@@ -3,7 +3,7 @@ import {Plus,Trash2,RefreshCw} from 'lucide-react';
 import type {State} from '../../../packages/shared/index.js';
 import {moduleNames,type Module} from '../../../packages/shared/index.js';
 import {api,day,localDate} from './api.js';
-import {Dialog,Empty} from './ui.js';
+import {ActionIconButton,ActionRow,BaseFormModal,Dialog,Empty} from './ui.js';
 import {DateField} from './date-time-field.js';
 
  type Delegation={
@@ -46,11 +46,11 @@ function DelegationRow({d,canRevoke,onRevoke}:{d:Delegation;canRevoke:boolean;on
       ?<span className="status active"><span/>Vigente</span>
       :<span className="status"><span/>Expirada</span>}
    </td>
-   <td>
+   <td className="action-col">
     {canRevoke&&active&&(
-     <button className="icon-button" aria-label="Revogar delegação" title="Revogar" onClick={()=>onRevoke(d.id)}>
-      <Trash2 size={16}/>
-     </button>
+     <ActionRow>
+      <ActionIconButton variant="delete" label="Revogar delegação" onClick={()=>onRevoke(d.id)}/>
+     </ActionRow>
     )}
    </td>
   </tr>
@@ -136,6 +136,11 @@ export function DelegationsArea({state}:{state:State}){
  if(!user)return null;
 
  const availableScopes=user.modules.map(m=>({value:m,label:moduleNames[m]}));
+ const candidateUsers=(state.users||[]).filter(u=>u.active&&u.id!==user.id).sort((a,b)=>a.name.localeCompare(b.name,'pt'));
+ const asDelegator=data?.as_delegator??[];
+ const asDelegate=data?.as_delegate??[];
+ const activeDelegatorCount=asDelegator.filter(isActive).length;
+ const activeDelegateCount=asDelegate.filter(isActive).length;
 
  const handleCreate=async(e:React.FormEvent)=>{
   e.preventDefault();
@@ -179,87 +184,112 @@ export function DelegationsArea({state}:{state:State}){
  };
 
  return (
-  <div className="admin-grid">
+  <div className="stack">
    {toast&&<div className="toast success" role="status">{toast}</div>}
-   {error&&<div className="inline-error" role="alert">{error}</div>}
+   {error&&!creating&&!revoking&&<div className="inline-error" role="alert">{error}</div>}
 
    <section className="panel">
     <div className="section-heading">
-     <h2>As minhas delegações</h2>
-     <div className="section-actions">
-      <button className="icon-button" aria-label="Atualizar" disabled={busy} onClick={()=>void load()}>
+     <p className="muted" style={{margin:0}}>
+      {activeDelegatorCount} {activeDelegatorCount===1?'delegação ativa':'delegações ativas'} como titular · {activeDelegateCount} como substituto.
+     </p>
+     <div className="section-actions" style={{display:'flex',alignItems:'center',gap:'8px'}}>
+      <button type="button" className="icon-button" aria-label="Atualizar" title="Atualizar" disabled={busy} onClick={()=>void load()}>
        <RefreshCw size={17} className={busy?'spin':''}/>
       </button>
       {Boolean(availableScopes.length)&&(
-       <button className="button primary" onClick={()=>{setCreating(true);setError('');}}>
+       <button type="button" className="button primary" onClick={()=>{setForm({...emptyForm(),scope:availableScopes[0]?.value||'transport'});setCreating(true);setError('');}}>
         <Plus size={17}/> Nova delegação
        </button>
       )}
      </div>
     </div>
-
-    <h3>Como titular</h3>
-    <DelegationTable
-     rows={data?.as_delegator??[]}
-     userId={user.id}
-     onRevoke={id=>{const d=(data?.as_delegator??[]).find(x=>x.id===id);if(d){setRevoking(d);setRevokeReason('');setError('');}}}
-     emptyText="Ainda não criou nenhuma delegação."
-    />
-
-    <h3>Como substituto</h3>
-    <DelegationTable
-     rows={data?.as_delegate??[]}
-     userId={user.id}
-     onRevoke={()=>{}}
-     emptyText="Nenhuma delegação ativa em que seja substituto."
-    />
    </section>
 
+   <div className="mywork-grid" style={{marginTop:0}}>
+    <section className="panel" style={{minWidth:0}}>
+     <header className="mywork-card-head" style={{marginBottom:'14px'}}>
+      <div>
+       <h3>Como titular</h3>
+       <span className="mywork-count">{asDelegator.length}</span>
+      </div>
+     </header>
+     <DelegationTable
+      rows={asDelegator}
+      userId={user.id}
+      onRevoke={id=>{const d=asDelegator.find(x=>x.id===id);if(d){setRevoking(d);setRevokeReason('');setError('');}}}
+      emptyText="Ainda não delegou nenhum módulo a outro colega."
+     />
+    </section>
+
+    <section className="panel" style={{minWidth:0}}>
+     <header className="mywork-card-head" style={{marginBottom:'14px'}}>
+      <div>
+       <h3>Como substituto</h3>
+       <span className="mywork-count">{asDelegate.length}</span>
+      </div>
+     </header>
+     <DelegationTable
+      rows={asDelegate}
+      userId={user.id}
+      onRevoke={()=>{}}
+      emptyText="Nenhuma delegação ativa em que seja substituto."
+     />
+    </section>
+   </div>
+
    {creating&&(
-    <Dialog
+    <BaseFormModal
+     formId="delegation-form"
      title="Nova delegação"
+     subtitle="Transfira temporariamente um módulo autorizado para outro colega."
      module="Delegações"
      busy={busy}
-     error={error}
+     error={error||undefined}
+     submitLabel="Criar delegação"
      onClose={()=>{setCreating(false);setError('');}}
+     onSubmit={handleCreate}
     >
-     <form className="form-grid" onSubmit={handleCreate}>
+     {candidateUsers.length>0?(
+      <label className="full">Substituto
+       <select required value={form.delegate_user_id} onChange={e=>setForm({...form,delegate_user_id:e.target.value})}>
+        <option value="">Selecione o colega substituto</option>
+        {candidateUsers.map(u=><option key={u.id} value={u.id}>{u.name}{u.department?` · ${u.department}`:''}</option>)}
+       </select>
+      </label>
+     ):(
       <label className="full">Substituto (ID do utilizador)
        <input
         type="number"
         min={1}
         required
+        placeholder="Ex.: 12"
         value={form.delegate_user_id}
         onChange={e=>setForm({...form,delegate_user_id:e.target.value})}
        />
-       <span className="hint">Introduza o identificador numérico do utilizador substituto.</span>
       </label>
-      <label>Âmbito (módulo)
-       <select value={form.scope} required onChange={e=>setForm({...form,scope:e.target.value})}>
-        {availableScopes.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}
-       </select>
-      </label>
-      <label>Referência de âmbito (opcional)
-       <input maxLength={200} value={form.scope_ref} onChange={e=>setForm({...form,scope_ref:e.target.value})}/>
-      </label>
-      <label>Alçada máxima em CVE (opcional)
-       <input type="number" min={0} step="0.01" placeholder="Sem limite" value={form.max_value_cve} onChange={e=>setForm({...form,max_value_cve:e.target.value})}/>
-      </label>
-      <label className="checkbox-label">
-       <input type="checkbox" checked={form.allow_financial_approval} onChange={e=>setForm({...form,allow_financial_approval:e.target.checked})}/>
-       Inclui autorização financeira (sujeito a validação)
-      </label>
-      <DateField label="Data de início" name="valid_from" required value={form.valid_from} onChange={v=>setForm({...form,valid_from:v})}/>
-      <DateField label="Data de fim (opcional)" name="valid_until" min={form.valid_from||undefined} value={form.valid_until} onChange={v=>setForm({...form,valid_until:v})}/>
-      <label className="full">Motivo (opcional)
-       <textarea maxLength={1000} rows={2} value={form.reason} onChange={e=>setForm({...form,reason:e.target.value})}/>
-      </label>
-      <div className="form-actions full">
-       <button type="button" className="button secondary" disabled={busy} onClick={()=>{setCreating(false);setError('');}}>Cancelar</button>
-       <button className="button primary" disabled={busy}>Criar delegação</button>
-      </div>
-     </form>
-    </Dialog>
+     )}
+     <label>Âmbito (módulo)
+      <select value={form.scope} required onChange={e=>setForm({...form,scope:e.target.value})}>
+       {availableScopes.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}
+      </select>
+     </label>
+     <label>Referência de âmbito (opcional)
+      <input maxLength={200} placeholder="Ex.: unidade ou armazém" value={form.scope_ref} onChange={e=>setForm({...form,scope_ref:e.target.value})}/>
+     </label>
+     <label>Alçada máxima em CVE (opcional)
+      <input type="number" min={0} step="0.01" placeholder="Sem limite" value={form.max_value_cve} onChange={e=>setForm({...form,max_value_cve:e.target.value})}/>
+     </label>
+     <label className="checkbox-label" style={{alignSelf:'end',paddingBottom:'10px'}}>
+      <input type="checkbox" style={{width:'16px',height:'16px',minHeight:'16px',accentColor:'#0f3a52'}} checked={form.allow_financial_approval} onChange={e=>setForm({...form,allow_financial_approval:e.target.checked})}/>
+      Inclui autorização financeira
+     </label>
+     <DateField label="Data de início" name="valid_from" required value={form.valid_from} onChange={v=>setForm({...form,valid_from:v})}/>
+     <DateField label="Data de fim (opcional)" name="valid_until" min={form.valid_from||undefined} value={form.valid_until} onChange={v=>setForm({...form,valid_until:v})}/>
+     <label className="full">Motivo (opcional)
+      <textarea maxLength={1000} rows={2} placeholder="Ex.: Férias anuais ou missão de serviço" value={form.reason} onChange={e=>setForm({...form,reason:e.target.value})}/>
+     </label>
+    </BaseFormModal>
    )}
 
    {revoking&&(

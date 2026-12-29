@@ -336,9 +336,7 @@ function ProjetoCooperacaoFields({meta,set}:{meta:Meta;set:(m:Meta)=>void}){
     <TextField label="Código do projeto" name="codigo_projeto" value={str(meta.codigo_projeto)} onChange={v=>set({...meta,codigo_projeto:v})} maxLength={80}/>
     <TextField label="Financiador" name="financiador" value={str(meta.financiador)} onChange={v=>set({...meta,financiador:v})} maxLength={200}/>
     <NumberField label="Valor (CVE)" name="valor" value={str(meta.valor??'')} onChange={v=>set({...meta,valor:num(v)})}/>
-    <DateField label="Data de início" name="data_inicio" value={str(meta.data_inicio)} onChange={v=>set({...meta,data_inicio:v||null})}/>
-    <DateField label="Data de fim" name="data_fim" value={str(meta.data_fim)} onChange={v=>set({...meta,data_fim:v||null})}/>
-    <SelectField label="Estado" name="estado" value={str(meta.estado)||'identificacao'} onChange={v=>set({...meta,estado:v})}
+    <SelectField label="Fase do projeto" name="estado" value={str(meta.estado)||'identificacao'} onChange={v=>set({...meta,estado:v})}
       options={[{value:'identificacao',label:'Identificação'},{value:'formulacao',label:'Formulação'},{value:'execucao',label:'Em execução'},{value:'encerrado',label:'Encerrado'},{value:'suspenso',label:'Suspenso'}]}/>
     <TagsField label="Parceiros" name="parceiros" value={arr2str(meta.parceiros)} onChange={v=>set({...meta,parceiros:str2arr(v)})}/>
   </>;
@@ -663,12 +661,13 @@ export function AreaMetadataFields({code,recordType,meta,onChange}:{
 }){
   const render=fieldsByType[code]?.[recordType];
   if(!render)return null;
+  const label=recordType?recordType[0].toLocaleUpperCase('pt')+recordType.slice(1):'';
   return (
-    <fieldset className="metadata-fields">
-      <legend>Detalhes — {recordType}</legend>
-      <div className="form-grid">
+    <section className="form-section full">
+      <h3 className="form-section-title">Detalhes específicos — {label}</h3>
+      <div className="base-form-grid">
         {render({meta,set:onChange})}
       </div>
-    </fieldset>
+    </section>
   );
 }

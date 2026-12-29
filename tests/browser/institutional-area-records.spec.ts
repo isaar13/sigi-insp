@@ -154,10 +154,10 @@ for(const width of [375,1280])test(`acessibilidade por teclado do painel institu
  await page.keyboard.press('Enter');
  await expect(page.locator('#main-content')).toBeFocused();
  if(width<768){
-  await page.getByRole('button',{name:'Abrir menu',exact:true}).click();
-  await expect(page.getByRole('link',{name:'Início',exact:true}).first()).toBeFocused();
+  await page.getByRole('button',{name:'Aplicações e departamentos',exact:true}).click();
+  await expect(page.getByRole('searchbox',{name:'Pesquisar aplicações e menus',exact:true})).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button',{name:'Abrir menu',exact:true})).toBeFocused();
+  await expect(page.getByRole('button',{name:'Aplicações e departamentos',exact:true})).toBeFocused();
  }
  const detailButton=recordCard(page,'Equipamento acessível').getByRole('button',{name:'Ver detalhe',exact:true});
  await detailButton.focus();await page.keyboard.press('Enter');

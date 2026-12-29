@@ -5,15 +5,15 @@ async function login(page:Page,alias='admin'){
 }
 for(const width of [375,768,1280])test(`portal e mudança de módulo com ${width}px`,async({browser})=>{
  const context=await browser.newContext({viewport:{width,height:950},reducedMotion:'reduce'}),page=await context.newPage();const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
- await login(page,'ana');await expect(page.locator('.module-card')).toHaveCount(2);await page.screenshot({path:`artifacts/portal-insp-${width}.png`,fullPage:true});
+ await login(page,'ana');await expect(page.locator('a[href="/transportes"].module-card')).toBeVisible();await expect(page.locator('a[href="/tarefas"].module-card')).toBeVisible();await page.screenshot({path:`artifacts/portal-insp-${width}.png`,fullPage:true});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
- await page.getByRole('link',{name:/Abrir Tarefas/}).click();await expect(page.getByRole('heading',{name:'Gestão de Tarefas',exact:true})).toBeVisible();await expect(page.locator('.tasks-area .task-stats')).toBeVisible();
+ await page.locator('a[href="/tarefas"].module-card').click();await expect(page.getByRole('heading',{name:'Gestão de Tarefas',exact:true})).toBeVisible();await expect(page.locator('.tasks-area .task-stats')).toBeVisible();
  await expect(page.getByRole('button',{name:'Nova tarefa',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Nova tarefa',exact:true})).toBeDisabled();
- if(width<768)await page.getByRole('button',{name:'Abrir menu',exact:true}).click();
+ if(width<1024)await page.getByRole('button',{name:'Menu',exact:true}).click();
  await page.getByRole('link',{name:'Minhas tarefas',exact:true}).click();await expect(page).toHaveURL(/\/tarefas\/minhas$/);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await page.screenshot({path:`artifacts/tarefas-insp-${width}.png`,fullPage:true});
- await page.getByRole('button',{name:'Aplicações e departamentos',exact:true}).click();await page.locator('.app-launcher-tile-grid').getByRole('button',{name:/Transportes/}).click();await expect(page.getByRole('heading',{name:'Gestão de viaturas do INSP',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Aplicações e departamentos',exact:true}).click();await page.locator('.ephem-grid').getByRole('button',{name:/Transportes/}).click();await expect(page.getByRole('heading',{name:'Gestão de viaturas do INSP',exact:true})).toBeVisible();
  await page.goBack();await expect(page.getByRole('heading',{name:'Minhas tarefas',exact:true})).toBeVisible();await page.reload();await expect(page.getByRole('heading',{name:'Minhas tarefas',exact:true})).toBeVisible();
  expect(errors).toEqual([]);await context.close();
 });
@@ -24,7 +24,7 @@ for(const width of [375,1280])test(`chefia atribui e colaborador executa tarefa 
  const state=await (await admin.request.get('/api/state')).json(),workspace=await(await admin.request.get('/api/tasks/workspace')).json();
  const ana=state.users.find((u:any)=>u.email==='ana@insp.test'),gestor=state.users.find((u:any)=>u.email==='gestor@insp.test'),unit=workspace.units.find((u:any)=>u.department_id===ana.department_id);
  await admin.getByRole('button',{name:'Gerir utilizadores e perfis',exact:true}).click();const managerRow=admin.locator('.user-row').filter({hasText:'gestor@insp.test'});await managerRow.getByRole('button',{name:'Editar',exact:true}).click();await admin.getByRole('combobox',{name:'Serviço / departamento',exact:true}).selectOption(`unit:${unit.id}`);await admin.getByRole('combobox',{name:'Perfil em Gestão de Tarefas',exact:true}).selectOption('service_manager');await admin.getByRole('button',{name:'Guardar utilizador',exact:true}).click();await expect(admin.getByRole('dialog')).not.toBeVisible();await expect(managerRow).toContainText('Diretor de serviço');
- await login(manager,'gestor');await manager.getByRole('button',{name:'Aplicações e departamentos',exact:true}).click();await manager.locator('.app-launcher-tile-grid').getByRole('button',{name:/Tarefas/}).click();await manager.getByRole('button',{name:'Nova tarefa',exact:true}).click();
+ await login(manager,'gestor');await manager.getByRole('button',{name:'Aplicações e departamentos',exact:true}).click();await manager.locator('.ephem-grid').getByRole('button',{name:/Tarefas/}).click();await manager.getByRole('button',{name:'Nova tarefa',exact:true}).click();
  const title=`Tarefa de verificação ${width}`;
  await manager.getByLabel('Título',{exact:true}).fill(title);await manager.getByLabel('Descrição',{exact:true}).fill('Coordenar a preparação do relatório do serviço.');await manager.getByLabel('Resultado esperado',{exact:true}).fill('Relatório de acompanhamento entregue.');
  await manager.getByRole('combobox',{name:'Serviço / unidade',exact:true}).last().selectOption(String(unit.id));await manager.getByRole('combobox',{name:'Responsável pela execução',exact:true}).selectOption(String(ana.id));await manager.getByRole('combobox',{name:'Supervisor (opcional)',exact:true}).selectOption(String(gestor.id));await manager.getByLabel('Prazo da tarefa',{exact:true}).fill('21/12/2026');await manager.getByRole('button',{name:'Registar tarefa',exact:true}).click();await expect(manager.getByRole('dialog')).not.toBeVisible();await expect(manager.getByRole('button',{name:new RegExp(`Abrir tarefa .*${title}`)})).toBeVisible();

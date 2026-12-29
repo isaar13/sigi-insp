@@ -5,7 +5,7 @@ async function login(page: Page) {
   await page.getByLabel('E-mail institucional', {exact: true}).fill('admin@insp.test');
   await page.getByLabel('Palavra-passe', {exact: true}).fill('INSP-Teste-2026!');
   await page.getByRole('button', {name: 'Entrar na plataforma'}).click();
-  await page.getByRole('link', {name: /Abrir Transportes/}).click();await expect(page.getByRole('heading', {name: 'Gestão de viaturas do INSP'})).toBeVisible();
+  await page.locator('a[href="/transportes"].module-card').click();await expect(page.getByRole('heading', {name: 'Gestão de viaturas do INSP'})).toBeVisible();
 }
 
 async function openCalendar(page: Page, label: string, width: number) {

@@ -2,16 +2,28 @@ import React,{useEffect,useMemo,useState} from 'react';
 import {ArrowRight,Download,FileText,Plus,RefreshCw,Send,ShieldCheck,Trash2,Upload} from 'lucide-react';
 import type {InstitutionalOriginUnit} from '../../../packages/shared/institutional.js';
 import type {State} from '../../../packages/shared/index.js';
-import {procurementPriorities,procurementRoles,procurementStatuses,type ProcurementDetail,type ProcurementGovernanceRules,type ProcurementItemInput,type ProcurementRole,type ProcurementStatus,type ProcurementWorkflowStep,type ProcurementWorkspace} from '../../../packages/shared/procurement.js';
+import {procurementDocCategories,procurementPriorities,procurementRoles,procurementStatuses,type ProcurementDetail,type ProcurementDocCategory,type ProcurementGovernanceRules,type ProcurementItemInput,type ProcurementRole,type ProcurementStatus,type ProcurementWorkflowStep,type ProcurementWorkspace} from '../../../packages/shared/procurement.js';
 import {ProcurementGrants} from './procurement-grants.js';
 import {api,day,field,money,localDate} from './api.js';
 import {DateField} from './date-time-field.js';
 import {FilterPanel} from './filter-panel.js';
-import {CollectionControls,Dialog,Empty,paginateItems,type CollectionView} from './ui.js';
+import {CollectionControls,Dialog,Empty,PdfPreviewModal,paginateItems,type CollectionView} from './ui.js';
 
 type Draft={origin_unit_id?:number|null;request_type:'goods'|'services';title:string;justification:string;priority:keyof typeof procurementPriorities;estimated_value:number|null;items:ProcurementItemInput[]};
 const emptyItem=():ProcurementItemInput=>({description:'',specifications:'',quantity:1,unit:'unidade',estimated_unit_value:null});
 const statusClass=(status:string)=>['completed','authorized'].includes(status)?'success':['rejected','cancelled'].includes(status)?'danger':status==='returned'?'warning':'';
+const eventActionLabels:Record<string,string>={
+ created:'Criada',updated:'Atualizada',submitted:'Submetida',resubmitted:'Reenviada após correção',
+ stock_check:'Verificação de stock',advance:'Validada e encaminhada',
+ return:'Devolvida para correção',returned:'Devolvida para correção',
+ reject:'Indeferida',rejected:'Indeferida',cancel:'Cancelada',cancelled:'Cancelada',
+ budget_reference:'Referência financeira / cabimento',
+ authorization_reference:'Referência de autorização interna',
+ procurement_reference:'Referência de aquisição',
+ reception_note:'Informação da receção',
+ attachment:'Documento anexado',
+ quote_selected:'Proposta selecionada',
+};
 const stageLabels:Record<ProcurementWorkflowStep['status'],string>={validation:'Em validação',administrative_review:'Em análise administrativa',financial_review:'Em análise financeira',awaiting_authorization:'Aguarda autorização',authorized:'Autorizada internamente',in_acquisition:'Em aquisição',in_reception:'Em receção'};
 
 function RequisitionForm({initial,version,originUnits,originLocked,originName,onSave,onClose,busy,error}:{originUnits:InstitutionalOriginUnit[];originLocked?:boolean;originName?:string|null;initial?:Draft;version?:number;onSave:(body:Draft,version?:number)=>Promise<void>;onClose:()=>void;busy:boolean;error:string}){
@@ -63,6 +75,8 @@ function StageRecord({label,value,busy,onSave}:{label:string;value:string;busy:b
 export function ProcurementArea({state}:{state:State}){
  const [workspace,setWorkspace]=useState<ProcurementWorkspace|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[selected,setSelected]=useState<ProcurementDetail|null>(null),[form,setForm]=useState<{draft:Draft;version?:number;id?:number;originLocked?:boolean;originName?:string|null}|null>(null),[showWorkflow,setShowWorkflow]=useState(false),[showGrants,setShowGrants]=useState(false),[showGovernance,setShowGovernance]=useState(false),[govRules,setGovRules]=useState<ProcurementGovernanceRules|null>(null),[stockRes,setStockRes]=useState<{reservations:any[];available_batches:any[];movements:any[]}|null>(null),[resBatchId,setResBatchId]=useState(''),[resQty,setResQty]=useState('1'),[resNote,setResNote]=useState(''),[view,setView]=useState<CollectionView>('cards'),[page,setPage]=useState(1),[pageSize,setPageSize]=useState(12),[search,setSearch]=useState(''),[statusFilter,setStatusFilter]=useState<ProcurementStatus|'all'>('all'),[decisionNote,setDecisionNote]=useState('');
  const [stockStatus,setStockStatus]=useState<'available'|'partial'|'unavailable'|'not_applicable'>('not_applicable'),[stockNote,setStockNote]=useState('');
+ const [docCategory,setDocCategory]=useState<ProcurementDocCategory>('proforma'),[quoteSupplier,setQuoteSupplier]=useState(''),[quoteNif,setQuoteNif]=useState(''),[quoteValue,setQuoteValue]=useState('');
+ const [previewPdf,setPreviewPdf]=useState<{title:string;url:string}|null>(null);
  const [requestType,setRequestType]=useState(''),[departmentFilter,setDepartmentFilter]=useState(''),[priorityFilter,setPriorityFilter]=useState(''),[dateFrom,setDateFrom]=useState(''),[dateUntil,setDateUntil]=useState('');
  const refresh=async()=>{const result=await api<ProcurementWorkspace>('/api/procurement/workspace');setWorkspace(result);};
  useEffect(()=>{let mounted=true;api<ProcurementWorkspace>('/api/procurement/workspace').then(result=>{if(mounted)setWorkspace(result);}).catch(e=>{if(mounted)setError(e.message);});return()=>{mounted=false;};},[state]);
@@ -120,8 +134,39 @@ export function ProcurementArea({state}:{state:State}){
    </button>)}</div>:<Empty title="Ainda sem requisições" text="Crie um rascunho para começar a registar uma necessidade de bens ou serviços."/>}
   </section>}
   {form&&<RequisitionForm originUnits={workspace?.origin_units||[]} originLocked={form.originLocked} originName={form.originName} initial={form.draft} version={form.version} busy={busy} error={error} onClose={()=>setForm(null)} onSave={saveDraft}/>}
-  {req&&detail&&<Dialog title={`${req.code} · ${procurementStatuses[req.status]}`} module="Requisições de Bens e Serviços" onClose={()=>setSelected(null)} busy={busy} error={error}>
+  {req&&detail&&<Dialog size="lg" title={`${req.code} · ${procurementStatuses[req.status]}`} module="Requisições de Bens e Serviços" onClose={()=>setSelected(null)} busy={busy} error={error}>
    <div className="procurement-detail">
+    {(()=>{
+     const activeStatus=req.status==='returned'?req.return_status:req.status;
+     const steps=req.workflow_snapshot||[];
+     const currentIdx=steps.findIndex(s=>s.status===activeStatus);
+     const currentStep=currentIdx>=0?steps[currentIdx]:null;
+     const myStage=steps.find(s=>canGrant(s.role,req.department_id));
+     const isTerminal=['draft','completed','rejected','cancelled'].includes(req.status);
+     return <>
+      {steps.length>0&&<ol className="req-stepper" aria-label="Etapas de validação">
+       {steps.map((step,i)=>{
+        const stateCls=req.status==='completed'||(currentIdx>=0&&i<currentIdx)?'is-done':i===currentIdx&&!isTerminal?'is-current':'';
+        return <li key={step.status} className={stateCls}>
+         <span className="req-step-dot">{stateCls==='is-done'?'✓':i+1}</span>
+         <span className="req-step-label">{stageLabels[step.status]}</span>
+         <small>{procurementRoles[step.role]}</small>
+        </li>;
+       })}
+      </ol>}
+      {!isTerminal&&!req.can_act&&currentStep&&<div className="req-waiting-banner" role="status">
+       <strong>A aguardar ação de: {procurementRoles[currentStep.role]}</strong>
+       <span>
+        Etapa atual: <em>{stageLabels[currentStep.status]}</em>.
+        {req.requester_id===state.user?.id
+         ?' Como requerente, não pode validar o seu próprio pedido (segregação de funções).'
+         :myStage&&myStage.status!==currentStep.status
+          ?` A sua etapa nesta requisição é «${stageLabels[myStage.status]}» (${procurementRoles[myStage.role]}).`
+          :' Os botões de aprovação ficam visíveis apenas para quem tem a função desta etapa.'}
+       </span>
+      </div>}
+     </>;
+    })()}
     <h3>{req.title}</h3><p><strong>Requerente:</strong> {req.requester} · {req.department||'Sem serviço'}</p><p><strong>Unidade de origem:</strong> {req.origin_unit_name||'Serviço principal (sem unidade explícita)'}</p><p><strong>Tipo:</strong> {req.request_type==='goods'?'Bens / produtos':'Serviços'} · <strong>Prioridade:</strong> {procurementPriorities[req.priority]}</p><p><strong>Valor estimado:</strong> {req.estimated_value===null?'Não indicado':money(req.estimated_value)}</p><p><strong>Justificação:</strong> {req.justification||'Não indicada'}</p>
     {Boolean(detail.governance_alerts?.length)&&<div className="inline-error" role="status"><strong>Alertas de alçada e segregação (proposta SP-04.07):</strong><ul>{detail.governance_alerts!.map((a,i)=><li key={i}>{a}</li>)}</ul></div>}
     <h3>Itens solicitados</h3>{detail.items.map(item=><article className="procurement-detail-item" key={item.id}><strong>{item.position}. {item.description}</strong><p>{item.quantity} {item.unit}{item.estimated_unit_value===null?'':` · ${money(item.estimated_unit_value)} / unidade`}</p>{item.specifications&&<p>{item.specifications}</p>}</article>)}
@@ -131,12 +176,80 @@ export function ProcurementArea({state}:{state:State}){
     {canGrant('authorizer',req.department_id)&&<StageRecord label="Referência da autorização interna" value={req.authorization_reference} busy={busy} onSave={value=>recordStage('authorization_reference',value)}/>}
     {canGrant('procurement',req.department_id)&&<StageRecord label="Referência do procedimento de aquisição" value={req.procurement_reference} busy={busy} onSave={value=>recordStage('procurement_reference',value)}/>}
     {canGrant('receiver',req.department_id)&&<StageRecord label="Informação da receção" value={req.reception_note} busy={busy} onSave={value=>recordStage('reception_note',value)}/>}
-    <h3>Documentos</h3>{detail.attachments.map(file=><a className="procurement-file" key={file.id} href={`/api/procurement/attachments/${file.id}`}><FileText size={16}/>{file.original_name}<Download size={15}/></a>)}
-    {req.can_edit&&<form className="procurement-upload" onSubmit={async event=>{event.preventDefault();const target=event.currentTarget,file=(target.elements.namedItem('attachment') as HTMLInputElement).files?.[0];if(!file)return;const data=new FormData();data.append('file',file);setBusy(true);setError('');try{await api(`/api/procurement/requisitions/${req.id}/attachments`,data);await reloadSelected(req.id);target.reset();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}}><label>Adicionar PDF, Word, Excel ou imagem<input name="attachment" type="file" accept=".pdf,.docx,.xlsx,.png,.jpg,.jpeg" required/></label><button className="button secondary" disabled={busy}><Upload size={15}/> Anexar</button></form>}
-    <a className="button secondary procurement-pdf" href={`/api/procurement/requisitions/${req.id}/pdf`}><Download size={15}/> Descarregar ficha PDF</a>
+    {(()=>{
+     const proformas=detail.attachments.filter(f=>f.doc_category==='proforma');
+     const isClosed=['rejected','cancelled'].includes(req.status);
+     const isCompleted=req.status==='completed';
+     const showProformaUi=!isCompleted&&!isClosed;
+     const allowedDocCats=(Object.entries(procurementDocCategories) as [ProcurementDocCategory,string][]).filter(([k])=>showProformaUi||k!=='proforma');
+     const activeDocCat:ProcurementDocCategory=showProformaUi?docCategory:(docCategory==='proforma'?'final_invoice':docCategory);
+     const canSelectQuote=showProformaUi&&['procurement','authorizer','administrative','finance'].some(r=>canGrant(r as ProcurementRole,req.department_id));
+     const canUploadDoc=!isClosed&&(req.can_edit||(['department_manager','administrative','finance','authorizer','procurement','receiver'] as ProcurementRole[]).some(r=>canGrant(r,req.department_id)));
+     return <>
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:'8px',flexWrap:'wrap',marginTop:'14px'}}>
+       <h3 style={{margin:0}}>{isCompleted?'Documentos e Faturação':'Documentos e Faturas Pró-forma'}</h3>
+       {showProformaUi&&<span className="mywork-status" style={{background:proformas.length>=3?'#dcfce7':'#fef3c7',color:proformas.length>=3?'#166534':'#92400e'}}>{proformas.length}/3 pró-formas</span>}
+      </div>
+      {detail.attachments.length>0?<div className="stack" style={{gap:'8px',marginTop:'8px'}}>{detail.attachments.map(file=>{
+       const cat=file.doc_category||'other';
+       const badgeBg=cat==='proforma'?'#eff6ff':cat==='final_invoice'?'#ecfdf5':cat==='receipt'?'#f0fdf4':'#f1f5f9';
+       const badgeFg=cat==='proforma'?'#1d4ed8':cat==='final_invoice'?'#047857':cat==='receipt'?'#166534':'#475569';
+       return <div key={file.id} style={{display:'flex',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:'8px',padding:'10px 12px',border:file.is_selected?'1.5px solid #0f3a52':'1px solid #e2e8f0',borderRadius:'9px',background:file.is_selected?'#f8fafc':'#fff'}}>
+        <div style={{minWidth:0,flex:1}}>
+         <div style={{display:'flex',alignItems:'center',gap:'6px',flexWrap:'wrap',marginBottom:'3px'}}>
+          <span className="mywork-status" style={{background:badgeBg,color:badgeFg,fontSize:'11px'}}>{procurementDocCategories[cat]}</span>
+          {file.is_selected&&<span className="mywork-status" style={{background:'#0f3a52',color:'#fff',fontSize:'11px'}}>✓ Proposta selecionada</span>}
+         </div>
+         {file.mime==='application/pdf'?(
+          <button type="button" className="text-button" style={{fontWeight:600,fontSize:'13px',color:'#0f172a',display:'inline-flex',alignItems:'center',gap:'6px',padding:0}} onClick={()=>setPreviewPdf({title:file.original_name,url:`/api/procurement/attachments/${file.id}`})}><FileText size={14}/>{file.original_name}</button>
+         ):(
+          <a href={`/api/procurement/attachments/${file.id}`} style={{fontWeight:600,fontSize:'13px',color:'#0f172a',display:'inline-flex',alignItems:'center',gap:'6px'}}><FileText size={14}/>{file.original_name}<Download size={13}/></a>
+         )}
+         {(file.supplier_name||file.quoted_value!=null)&&<div className="muted" style={{fontSize:'12px',marginTop:'2px'}}>{file.supplier_name||''}{file.supplier_nif?` · NIF ${file.supplier_nif}`:''}{file.quoted_value!=null?` · ${money(Number(file.quoted_value))}`:''}</div>}
+        </div>
+        {cat==='proforma'&&!file.is_selected&&canSelectQuote&&<button type="button" className="button secondary" style={{padding:'6px 10px',fontSize:'12px'}} disabled={busy} onClick={async()=>{setBusy(true);setError('');try{await api(`/api/procurement/attachments/${file.id}/select-quote`,{});await reloadSelected(req.id);}catch(e){setError((e as Error).message);}finally{setBusy(false);}}}>Selecionar proposta</button>}
+       </div>;
+      })}</div>:<p className="muted" style={{margin:'6px 0 0'}}>{isCompleted?'Sem documentos registados. Pode anexar a fatura final ou recibo para arquivo.':'Ainda sem documentos anexados. Anexe até 3 faturas pró-forma para comparação de mercado.'}</p>}
+      {canUploadDoc&&<form className="procurement-upload" style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:'10px',marginTop:'12px',padding:'12px',border:'1px solid #e2e8f0',borderRadius:'10px',background:'#f8fafc'}} onSubmit={async event=>{
+       event.preventDefault();
+       const target=event.currentTarget;
+       const file=(target.elements.namedItem('attachment') as HTMLInputElement).files?.[0];
+       if(!file)return;
+       const data=new FormData();
+       data.append('doc_category',activeDocCat);
+       if(activeDocCat==='proforma'||activeDocCat==='final_invoice'){
+        if(quoteSupplier.trim())data.append('supplier_name',quoteSupplier.trim());
+        if(quoteNif.trim())data.append('supplier_nif',quoteNif.trim());
+        if(quoteValue.trim())data.append('quoted_value',quoteValue.trim());
+       }
+       data.append('file',file);
+       setBusy(true);setError('');
+       try{
+        await api(`/api/procurement/requisitions/${req.id}/attachments`,data);
+        setQuoteSupplier('');setQuoteNif('');setQuoteValue('');
+        await reloadSelected(req.id);target.reset();
+       }catch(e){setError((e as Error).message);}finally{setBusy(false);}
+      }}>
+       <label>Tipo de documento<select value={activeDocCat} onChange={e=>setDocCategory(e.target.value as ProcurementDocCategory)}>{allowedDocCats.map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+       <label>Ficheiro (PDF, Word, Excel ou imagem)<input name="attachment" type="file" accept=".pdf,.docx,.xlsx,.png,.jpg,.jpeg" required/></label>
+       {(activeDocCat==='proforma'||activeDocCat==='final_invoice')&&<>
+        <label>Empresa / Fornecedor<input value={quoteSupplier} onChange={e=>setQuoteSupplier(e.target.value)} placeholder="Ex.: Multidata Cabo Verde"/></label>
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'8px'}}>
+         <label>NIF (opcional)<input value={quoteNif} onChange={e=>setQuoteNif(e.target.value)} placeholder="Ex.: 253..."/></label>
+         <label>Valor (CVE)<input type="number" min={0} step="0.01" value={quoteValue} onChange={e=>setQuoteValue(e.target.value)} placeholder="0.00"/></label>
+        </div>
+       </>}
+       <div style={{gridColumn:'1/-1',display:'flex',justifyContent:'flex-end'}}><button className="button secondary" disabled={busy}><Upload size={15}/> Anexar documento</button></div>
+      </form>}
+     </>;
+    })()}
+    <div style={{display:'flex',flexWrap:'wrap',gap:'8px',marginTop:'14px'}}>
+     <button type="button" className="button secondary procurement-pdf" onClick={()=>setPreviewPdf({title:`Requisição ${req.code}`,url:`/api/procurement/requisitions/${req.id}/pdf`})}><FileText size={15}/> Ver / Imprimir Requisição (PDF)</button>
+     <button type="button" className={['in_reception','completed'].includes(req.status)?'button primary procurement-pdf':'button secondary procurement-pdf'} onClick={()=>setPreviewPdf({title:`Guia de Entrega — ${req.code}`,url:`/api/procurement/requisitions/${req.id}/delivery-guide.pdf`})}><FileText size={15}/> Ver / Imprimir Guia de Entrega (PDF)</button>
+    </div>
     {req.can_edit&&<div className="procurement-detail-actions"><button className="button secondary" onClick={()=>{setError('');setForm({originLocked:req.workflow_snapshot.length>0,originName:req.origin_unit_name,draft:{origin_unit_id:req.origin_unit_id,request_type:req.request_type,title:req.title,justification:req.justification,priority:req.priority,estimated_value:req.estimated_value,items:detail.items.map(({description,specifications,quantity,unit,estimated_unit_value})=>({description,specifications,quantity,unit,estimated_unit_value}))},version:req.version,id:req.id});setSelected(null);}}>Editar rascunho</button><button className="button primary" disabled={busy||!detail.items.length} onClick={()=>void act(req.id,'submit',req.version)}><Send size={15}/>{req.status==='returned'?' Reenviar após correção':' Submeter para análise'}</button></div>}
     {(req.can_act||canCancel)&&<div className="procurement-decision"><label>Nota da etapa<textarea maxLength={2000} rows={2} value={decisionNote} onChange={event=>setDecisionNote(event.target.value)}/></label><div className="procurement-detail-actions">{req.can_act&&<><button className="button primary" disabled={busy} onClick={()=>void act(req.id,'advance',req.version)}>Validar e encaminhar</button><button className="button secondary" disabled={busy||decisionNote.trim().length<3} onClick={()=>void act(req.id,'return',req.version)}>Devolver para correção</button><button className="button destructive" disabled={busy||decisionNote.trim().length<3} onClick={()=>void act(req.id,'reject',req.version)}>Indeferir</button></>}{canCancel&&<button className="button destructive" disabled={busy||decisionNote.trim().length<3} onClick={()=>void act(req.id,'cancel',req.version)}>Cancelar requisição</button>}</div></div>}
-    <h3>Histórico</h3><div className="procurement-timeline">{detail.events.map(event=><article key={event.id}><strong>{event.action}</strong><small>{event.actor} · {day(event.created_at)}</small>{event.note&&<p>{event.note}</p>}</article>)}</div>
+    <h3>Histórico</h3><div className="procurement-timeline">{detail.events.map(event=><article key={event.id}><strong>{eventActionLabels[event.action]||event.action}</strong><small>{event.actor} · {day(event.created_at)}</small>{event.note&&<p>{event.note}</p>}</article>)}</div>
     {stockRes&&<section style={{marginTop:'16px'}}>
      <h3>Stocks e reservas ligados (SP-04.09 / SP-08.06)</h3>
      {stockRes.reservations.length>0&&<ul>{stockRes.reservations.map(r=><li key={r.id}><strong>{r.item_name}</strong> ({r.quantity} {r.unit}) · {r.location_name} · Lote {r.lot_number||'—'} · Estado: <strong>{r.status}</strong> {r.status==='reserved'&&<>{state.user?.modules.includes('stocks')&&<button type="button" className="text-button" disabled={busy} onClick={async()=>{setBusy(true);try{await api(`/api/stock-reservations/${r.id}/consume`,{recipient:req.requester,reason:`Atendimento ${req.code}`});await reloadSelected(req.id);}catch(e){setError((e as Error).message);}finally{setBusy(false);}}}>Efetivar saída</button>}{' '}<button type="button" className="text-button danger" disabled={busy} onClick={async()=>{setBusy(true);try{await api(`/api/stock-reservations/${r.id}/release`,{});await reloadSelected(req.id);}catch(e){setError((e as Error).message);}finally{setBusy(false);}}}>Libertar</button></>}</li>)}</ul>}
@@ -166,5 +279,6 @@ export function ProcurementArea({state}:{state:State}){
     <button className="button primary full" disabled={busy}>Guardar regras de governança</button>
    </form>
   </Dialog>}
+  {previewPdf&&<PdfPreviewModal title={previewPdf.title} url={previewPdf.url} onClose={()=>setPreviewPdf(null)}/>}
  </div>;
 }

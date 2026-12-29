@@ -5,7 +5,7 @@ test('gestor conclui manutenção antes do fim previsto e liberta a viatura',asy
  await page.getByLabel('E-mail institucional',{exact:true}).fill('gestor@insp.test');
  await page.getByLabel('Palavra-passe',{exact:true}).fill('INSP-Teste-2026!');
  await page.getByRole('button',{name:'Entrar na plataforma'}).click();
- await page.getByRole('link',{name:/Abrir Transportes/}).click();await expect(page.getByRole('heading',{name:'Gestão de viaturas do INSP'})).toBeVisible();
+ await page.locator('a[href="/transportes"].module-card').click();await expect(page.getByRole('heading',{name:'Gestão de viaturas do INSP'})).toBeVisible();
  const state=await (await page.request.get('/api/state')).json();
  const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Atlantic/Cape_Verde',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const type='Conclusão antecipada no navegador';

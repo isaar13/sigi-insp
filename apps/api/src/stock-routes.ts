@@ -51,7 +51,9 @@ async function workspace(r:FastifyRequest,allMovements=false){
  const movements=(await db.query(`${movementSelect}
   WHERE ($1::int[] IS NULL OR sb.location_id=ANY($1) OR db.location_id=ANY($1))
   ORDER BY coalesce(m.movement_date,(m.created_at AT TIME ZONE 'Atlantic/Cape_Verde')::date) DESC,m.created_at DESC,m.id DESC ${allMovements?'':'LIMIT 300'}`,[scope.locationIds])).rows.map(m=>maskStockMovement(scope,m));
- const today=(await db.query('SELECT CURRENT_DATE today')).rows[0].today;return {categories:scope.restricted?categories.filter(c=>visibleItems.some(i=>i.category_id===c.id)):categories,locations,items:visibleItems,batches,movements,today,can_manage_catalog:scope.canManageCatalog,scope:{restricted:scope.restricted,can_manage:scope.canManage}};
+ const today=(await db.query('SELECT CURRENT_DATE today')).rows[0].today;
+ const canWriteoff=actor.roles.includes('admin')||Boolean((await db.query('SELECT can_writeoff_stock FROM users WHERE id=$1',[actor.id])).rows[0]?.can_writeoff_stock);
+ return {categories:scope.restricted?categories.filter(c=>visibleItems.some(i=>i.category_id===c.id)):categories,locations,items:visibleItems,batches,movements,today,can_manage_catalog:scope.canManageCatalog,can_writeoff:canWriteoff,scope:{restricted:scope.restricted,can_manage:scope.canManage}};
  });
 }
 
@@ -216,7 +218,13 @@ export async function stockRoutes(app:FastifyInstance){
    const movementDate=note.movement_date??today;if(movementDate>today)fail(400,'A data do movimento não pode ser futura. Registe apenas entradas e saídas já realizadas.');
    if(body.kind==='entry'){if(item.track_lots&&!body.lot_number)fail(400,'Este material exige um número de lote.');if(item.expiry_required&&!body.expiry)fail(400,'Este material exige uma data de validade.');}
    if(body.kind==='exit'&&!note.recipient)fail(400,'Indique o nome completo da pessoa que recebe o material.');
-   if(body.kind==='exit'&&source.expiry&&source.expiry<today)fail(409,'O lote está expirado. Registe um acerto justificado para retirar material inutilizado.');
+   if(body.kind==='exit'&&source.expiry&&source.expiry<today)fail(409,'O lote está expirado. Não é permitida a saída para consumo; utilize a ação Abater ou um acerto justificado.');
+   if(body.kind==='writeoff'){
+    const allowed=actor.roles.includes('admin')||Boolean((await db.query('SELECT can_writeoff_stock FROM users WHERE id=$1',[actor.id])).rows[0]?.can_writeoff_stock);
+    if(!allowed)fail(403,'Não tem permissão para abater lotes expirados.');
+    if(!source.expiry||source.expiry>=today)fail(409,'A ação Abater só está disponível para lotes expirados.');
+    if(note.reason.trim().length<5)fail(400,'Indique um motivo detalhado (mínimo 5 caracteres) para o abate.');
+   }
    if(body.kind==='transfer'&&source.location_id===body.location_id)fail(400,'O destino deve ser diferente do local de origem.');
    let sourceId:number|null=source?.id??null,destinationId:number|null=null,before:number|null=null,after:number|null=null,quantity:number;
    const destination=async(locationId:number,lot:string,expiry:string|null)=>{await db.query("INSERT INTO stock_batches(item_id,location_id,lot_number,expiry) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING",[itemId,locationId,lot,expiry]);const row=(await db.query('SELECT id FROM stock_batches WHERE item_id=$1 AND location_id=$2 AND lot_number=$3 AND expiry IS NOT DISTINCT FROM $4::date FOR UPDATE',[itemId,locationId,lot,expiry])).rows[0];return row.id as number;};
@@ -226,7 +234,7 @@ export async function stockRoutes(app:FastifyInstance){
    }else{
     quantity=body.quantity;
     if(body.kind!=='entry'){const deducted=await db.query('UPDATE stock_batches SET quantity=quantity-$1 WHERE id=$2 AND quantity>=$1 RETURNING quantity',[quantity,sourceId]);if(!deducted.rowCount)fail(409,'Stock insuficiente no lote e local selecionados.');}
-    if(body.kind!=='exit'){destinationId=await destination(body.location_id,body.kind==='entry'?body.lot_number:source.lot_number,body.kind==='entry'?body.expiry:source.expiry);await db.query('UPDATE stock_batches SET quantity=quantity+$1 WHERE id=$2',[quantity,destinationId]);}
+    if(body.kind!=='exit'&&body.kind!=='writeoff'){destinationId=await destination(body.location_id,body.kind==='entry'?body.lot_number:source.lot_number,body.kind==='entry'?body.expiry:source.expiry);await db.query('UPDATE stock_batches SET quantity=quantity+$1 WHERE id=$2',[quantity,destinationId]);}
    }
    const id=(await db.query('INSERT INTO stock_movements(item_id,kind,quantity,source_batch_id,destination_batch_id,before_quantity,after_quantity,reference,recipient,recipient_department,reason,actor_id,source_location_path,destination_location_path,movement_date,origin_requisition_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id',[itemId,body.kind,quantity,sourceId,destinationId,before,after,note.reference,note.recipient,note.recipient_department,note.reason,actor.id,source?stockLocationPath(locations,source.location_id):null,destinationId&&'location_id' in body?stockLocationPath(locations,body.location_id):null,movementDate,note.origin_requisition_id??null])).rows[0].id;
    await audit(db,actor.id,'create','stock_movements',id,{kind:body.kind,item_id:itemId,quantity,source_batch_id:sourceId,destination_batch_id:destinationId,before,after,...note,movement_date:movementDate});
@@ -234,7 +242,7 @@ export async function stockRoutes(app:FastifyInstance){
   });
  });
  app.get('/api/stocks/export',async(r,reply)=>{
-  requireModule(r,'stocks');const filters=z.object({view:z.enum(['inventory','movements']).default('inventory'),search:z.string().max(160).default(''),location:z.coerce.number().int().positive().optional(),item:z.coerce.number().int().positive().optional(),category:z.coerce.number().int().positive().optional(),kind:z.enum(['entry','exit','transfer','adjustment']).optional(),state:z.enum(['active','inactive','low','expiry']).optional()}).parse(r.query);
+  requireModule(r,'stocks');const filters=z.object({view:z.enum(['inventory','movements']).default('inventory'),search:z.string().max(160).default(''),location:z.coerce.number().int().positive().optional(),item:z.coerce.number().int().positive().optional(),category:z.coerce.number().int().positive().optional(),kind:z.enum(['entry','exit','transfer','adjustment','writeoff']).optional(),state:z.enum(['active','inactive','low','expiry']).optional()}).parse(r.query);
   const w=await workspace(r,true);if(filters.location&&!w.locations.some(l=>l.id===filters.location))fail(404,'Local fora do seu âmbito.');const items=w.items.filter(i=>(!filters.item||i.id===filters.item)&&(!filters.category||i.category_id===filters.category)&&(!filters.state||filters.state==='expiry'||(filters.state==='inactive'?!i.active:filters.state==='low'?i.active&&i.usable_quantity<=i.minimum:i.active))&&`${i.code} ${i.name} ${i.category}`.toLocaleLowerCase('pt').includes(filters.search.toLocaleLowerCase('pt'))),ids=new Set(items.map(i=>i.id));
   const locationScope=filters.location?stockLocationScope(w.locations,filters.location):null;
   const rows:unknown[][]=filters.view==='inventory'?[

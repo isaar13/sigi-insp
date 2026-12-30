@@ -23,6 +23,11 @@ import {leaveHolidays} from '../../../packages/shared/holidays.js';
 import {requireUser,fail,token} from './security.js';
 import {uploadDir} from './fleet-routes.js';
 import {documentMime} from './private-documents.js';
+import {hrDossierRoutes} from './hr-dossier-routes.js';
+import {hrEffectivenessRoutes} from './hr-effectiveness-routes.js';
+import {hrMissionRoutes,AUTHORIZED_MISSION_STATUSES} from './hr-mission-routes.js';
+import {hrInternshipsRoutes} from './hr-internships-routes.js';
+import {hrApplicationsRoutes} from './hr-applications-routes.js';
 
 const idOf=(r:FastifyRequest)=>z.coerce.number().int().positive().parse((r.params as {id:string}).id);
 const userIdOf=(r:FastifyRequest)=>z.coerce.number().int().positive().parse((r.params as {userId:string}).userId);
@@ -103,6 +108,7 @@ async function buildEffectivenessReport(scope:HrScope,year:number,month:number,d
     map.set(u.id,{
       user_id:u.id,name:u.name,department_id:u.department_id,department:u.department,
       vacation:0,maternity:0,bereavement:0,sick_leave:0,authorized:0,unjustified:0,
+      mission_days:0,active_missions:[],
       effective_days:workingDays,manual_entries:[],
     });
   }
@@ -130,10 +136,49 @@ async function buildEffectivenessReport(scope:HrScope,year:number,month:number,d
     row[cat]+=countWorkingDaysBetween(clampedStart,clampedEnd,holidaySet);
   }
 
-  // Lançamentos manuais do RH
+  // Missões de serviço autorizadas («Em missão» — conta como serviço efetivo, NÃO desconta dias!)
+  const missionRows=(await pool.query(
+    `WITH mission_people AS (
+       SELECT sm.process_id, p.owner_id AS user_id
+       FROM service_missions sm
+       JOIN administrative_processes p ON p.id = sm.process_id
+       UNION
+       SELECT smp.process_id, smp.user_id
+       FROM service_mission_participants smp
+     )
+     SELECT DISTINCT sm.process_id, mp.user_id, sm.location, sm.mission_status, p.start_date, p.end_date, p.created_at
+     FROM service_missions sm
+     JOIN administrative_processes p ON p.id = sm.process_id
+     JOIN mission_people mp ON mp.process_id = sm.process_id
+     WHERE sm.mission_status = ANY($3::text[])
+       AND p.start_date IS NOT NULL AND p.end_date IS NOT NULL
+       AND p.start_date<=$2::date AND p.end_date>=$1::date`,
+    [start,end,AUTHORIZED_MISSION_STATUSES],
+  )).rows;
+  for(const m of missionRows){
+    const row=map.get(Number(m.user_id));
+    if(!row)continue;
+    const mStart=String(m.start_date).slice(0,10);
+    const mEnd=String(m.end_date).slice(0,10);
+    const clampedStart=mStart>start?mStart:start;
+    const clampedEnd=mEnd<end?mEnd:end;
+    row.mission_days=(row.mission_days??0)+countWorkingDaysBetween(clampedStart,clampedEnd,holidaySet);
+    const y=new Date(m.created_at).getUTCFullYear()||year;
+    row.active_missions=row.active_missions??[];
+    row.active_missions.push({
+      process_id:Number(m.process_id),
+      reference:`MIS-${y}-${String(m.process_id).padStart(6,'0')}`,
+      destination:m.location||'',
+      start_date:mStart,
+      end_date:mEnd,
+      status:m.mission_status,
+    });
+  }
+
+  // Lançamentos manuais aprovados do RH (pendentes/rejeitados/anulados não afetam o total oficial)
   const entries=(await pool.query(
     `SELECT id,user_id,category,days,note,created_at
-     FROM hr_effectiveness_entries WHERE year=$1 AND month=$2 ORDER BY id`,
+     FROM hr_effectiveness_entries WHERE year=$1 AND month=$2 AND coalesce(status,'approved')='approved' ORDER BY id`,
     [year,month],
   )).rows;
   for(const e of entries){
@@ -158,6 +203,11 @@ async function buildEffectivenessReport(scope:HrScope,year:number,month:number,d
 }
 
 export async function hrRoutes(app:FastifyInstance){
+  await hrDossierRoutes(app);
+  await hrEffectivenessRoutes(app);
+  await hrInternshipsRoutes(app);
+  await hrApplicationsRoutes(app);
+  await hrMissionRoutes(app);
   // Contexto rápido de acesso RH
   app.get('/api/hr/access',async r=>{
     const actor=requireUser(r);
@@ -403,8 +453,12 @@ export async function hrRoutes(app:FastifyInstance){
     if(!scope.global)fail(403,'Sem permissão global de RH.');
     const row=(await pool.query('SELECT cv_stored_name,cv_original_name,cv_mime FROM hr_voluntary_applications WHERE id=$1',[id])).rows[0];
     if(!row||!row.cv_stored_name)fail(404,'Esta candidatura não tem CV anexado.');
-    await audit(pool,actor.id,'download_cv','hr_voluntary_applications',id,{});
-    return reply.type(row.cv_mime||'application/octet-stream').header('Content-Security-Policy',"default-src 'none'; sandbox").header('Content-Disposition',`attachment; filename*=UTF-8''${encodeURIComponent(row.cv_original_name||'cv')}`).send(await readFile(path.join(uploadDir(),'hr-cvs',row.cv_stored_name)));
+    const inline=(r.query as {inline?:string})?.inline==='1';
+    const mime=row.cv_mime||'application/octet-stream';
+    const previewable=inline&&(mime==='application/pdf'||mime.startsWith('image/'));
+    await audit(pool,actor.id,previewable?'preview_cv':'download_cv','hr_voluntary_applications',id,{});
+    const csp=previewable?"default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; frame-ancestors 'self'":"default-src 'none'; sandbox";
+    return reply.type(mime).header('Content-Security-Policy',csp).header('Content-Disposition',`${previewable?'inline':'attachment'}; filename*=UTF-8''${encodeURIComponent(row.cv_original_name||'cv')}`).send(await readFile(path.join(uploadDir(),'hr-cvs',row.cv_stored_name)));
   });
 
   // ── 4) Ficha Administrativa do Colaborador ──────────────────────────────
@@ -435,15 +489,19 @@ export async function hrRoutes(app:FastifyInstance){
     const user=(await pool.query('SELECT u.id,u.name,u.email,u.active,u.department_id,d.name department FROM users u LEFT JOIN departments d ON d.id=u.department_id WHERE u.id=$1 AND u.deleted_at IS NULL',[targetId])).rows[0];
     if(!user)fail(404,'Colaborador inexistente.');
     if(!canAccessDept(scope,user.department_id))fail(403,'Sem âmbito de RH para este colaborador.');
+    const isAdmin=Boolean(actor.roles?.includes('admin'));
+    const canSensitive=isAdmin||scope.isDirector||Boolean((await pool.query("SELECT 1 FROM process_grants WHERE user_id=$1 AND role='medical' AND (expires_at IS NULL OR expires_at>now()) LIMIT 1",[actor.id])).rowCount);
     const [profile,documents,contracts,career,qualifications]=await Promise.all([
       pool.query('SELECT * FROM hr_employee_profiles WHERE user_id=$1',[targetId]),
-      pool.query('SELECT * FROM hr_employee_documents WHERE user_id=$1 ORDER BY expiry_date ASC NULLS LAST,id DESC',[targetId]),
-      pool.query('SELECT * FROM hr_employee_contracts WHERE user_id=$1 ORDER BY is_current DESC,admission_date DESC,id DESC',[targetId]),
-      pool.query('SELECT * FROM hr_employee_career_events WHERE user_id=$1 ORDER BY start_date DESC,id DESC',[targetId]),
-      pool.query('SELECT * FROM hr_employee_qualifications WHERE user_id=$1 ORDER BY obtained_date DESC NULLS LAST,id DESC',[targetId]),
+      pool.query(canSensitive
+        ?'SELECT * FROM hr_employee_documents WHERE user_id=$1 ORDER BY expiry_date ASC NULLS LAST,id DESC'
+        :'SELECT * FROM hr_employee_documents WHERE user_id=$1 AND NOT coalesce(is_sensitive,false) ORDER BY expiry_date ASC NULLS LAST,id DESC',[targetId]),
+      pool.query('SELECT c.*,d.name department_name FROM hr_employee_contracts c LEFT JOIN departments d ON d.id=c.department_id WHERE c.user_id=$1 ORDER BY c.is_current DESC,c.admission_date DESC,c.id DESC',[targetId]),
+      pool.query('SELECT ce.*,d.name department_name FROM hr_employee_career_events ce LEFT JOIN departments d ON d.id=ce.department_id WHERE ce.user_id=$1 ORDER BY ce.start_date DESC,ce.id DESC',[targetId]),
+      pool.query('SELECT * FROM hr_employee_qualifications WHERE user_id=$1 ORDER BY completion_year DESC NULLS LAST,obtained_date DESC NULLS LAST,id DESC',[targetId]),
     ]);
     await audit(pool,actor.id,'read','hr_employee_profiles',targetId,{});
-    return {user,profile:profile.rows[0]??null,documents:documents.rows,contracts:contracts.rows,career:career.rows,qualifications:qualifications.rows};
+    return {user,profile:profile.rows[0]??null,documents:documents.rows,contracts:contracts.rows,career:career.rows,qualifications:qualifications.rows,can_sensitive:canSensitive};
   });
 
   app.put('/api/hr/employees/:userId/profile',async r=>{
@@ -453,15 +511,24 @@ export async function hrRoutes(app:FastifyInstance){
       const user=(await db.query('SELECT id,department_id FROM users WHERE id=$1 AND deleted_at IS NULL',[targetId])).rows[0];
       if(!user)fail(404,'Colaborador inexistente.');
       if(!canAccessDept(scope,user.department_id))fail(403,'Sem âmbito de RH para este colaborador.');
-      const cols=Object.keys(b);
-      const vals=Object.values(b);
+      let employeeNumber=b.employee_number.trim();
+      if(!employeeNumber){
+        const cur=(await db.query('SELECT employee_number FROM hr_employee_profiles WHERE user_id=$1',[targetId])).rows[0];
+        if(cur?.employee_number)employeeNumber=cur.employee_number;
+        else employeeNumber=`INSP-${String(targetId).padStart(4,'0')}`;
+      }
+      const dup=(await db.query('SELECT user_id FROM hr_employee_profiles WHERE lower(employee_number)=lower($1) AND user_id<>$2',[employeeNumber,targetId])).rows[0];
+      if(dup)fail(409,`O número de funcionário «${employeeNumber}» já está atribuído a outro colaborador.`);
+      const payload={...b,employee_number:employeeNumber};
+      const cols=Object.keys(payload);
+      const vals=Object.values(payload);
       await db.query(
         `INSERT INTO hr_employee_profiles(user_id,${cols.join(',')},updated_by)
          VALUES($1,${cols.map((_,i)=>`$${i+2}`).join(',')},$${cols.length+2})
          ON CONFLICT(user_id) DO UPDATE SET ${cols.map(c=>`${c}=excluded.${c}`).join(',')},updated_by=excluded.updated_by,updated_at=now()`,
         [targetId,...vals,actor.id],
       );
-      await audit(db,actor.id,'update','hr_employee_profiles',targetId,{employee_number:b.employee_number,job_title:b.job_title});
+      await audit(db,actor.id,'update','hr_employee_profiles',targetId,{employee_number:employeeNumber,job_title:b.job_title});
     });
     return {message:'Ficha administrativa do colaborador guardada.'};
   });
@@ -482,12 +549,31 @@ export async function hrRoutes(app:FastifyInstance){
         if(!user)fail(404,'Colaborador inexistente.');
         if(!canAccessDept(scope,user.department_id))fail(403,'Sem âmbito de RH para este colaborador.');
         if(child.path==='contracts'&&b.is_current)await db.query('UPDATE hr_employee_contracts SET is_current=false WHERE user_id=$1',[targetId]);
+        if(child.path==='documents'){
+          if(b.doc_type_id){
+            const dt=(await db.query('SELECT category,code,is_sensitive FROM hr_document_types WHERE id=$1',[b.doc_type_id])).rows[0];
+            if(dt){b.category=dt.category;b.doc_type=dt.code;if(dt.is_sensitive)b.is_sensitive=true;}
+          }
+          if(b.category==='occupational_health')b.is_sensitive=true;
+          if(b.is_sensitive){
+            const canS=Boolean(actor.roles?.includes('admin'))||scope.isDirector||Boolean((await db.query("SELECT 1 FROM process_grants WHERE user_id=$1 AND role='medical' AND (expires_at IS NULL OR expires_at>now()) LIMIT 1",[actor.id])).rowCount);
+            if(!canS)fail(403,'Documentos sensíveis / saúde ocupacional exigem permissão de Direção de RH ou Saúde Ocupacional.');
+          }
+          const dupDoc=(await db.query('SELECT id FROM hr_employee_documents WHERE user_id=$1 AND doc_type=$2 AND lower(doc_number)=lower($3)',[targetId,b.doc_type,b.doc_number])).rows[0];
+          if(dupDoc)fail(409,`Já existe um documento «${b.doc_number}» deste tipo nesta ficha.`);
+        }
         const keys=Object.keys(b),vals=Object.values(b);
         const row=(await db.query(
           `INSERT INTO ${child.table}(user_id,${keys.join(',')},created_by)
            VALUES($1,${keys.map((_,i)=>`$${i+2}`).join(',')},$${keys.length+2}) RETURNING id`,
           [targetId,...vals,actor.id],
         )).rows[0];
+        if(child.path==='documents'){
+          await db.query(
+            'INSERT INTO hr_employee_document_history(document_id,action,version,doc_number,note,actor_id) VALUES($1,$2,1,$3,$4,$5)',
+            [row.id,'created',String(b.doc_number||''),'Registo documental criado',actor.id],
+          );
+        }
         await audit(db,actor.id,'create',child.table,row.id,{user_id:targetId});
         return row.id;
       });
@@ -547,7 +633,8 @@ export async function hrRoutes(app:FastifyInstance){
 
     doc.moveDown(2.2).font('Helvetica').fontSize(10.5).text(`Instituto Nacional de Saúde Pública na Praia, ${today}.`,{width:contentWidth,align:'left'});
     drawSignature('O(A) Responsável pelo DGRH','','C/C: Gabinete do Presidente do INSP');
+    const inline=(r.query as {inline?:string})?.inline==='1';
     await audit(pool,actor.id,'declaration_pdf','hr_employee_profiles',targetId,{});
-    return reply.type('application/pdf').header('Content-Disposition',`attachment; filename="declaracao-${targetId}.pdf"`).send(await finish());
+    return reply.type('application/pdf').header('Content-Disposition',`${inline?'inline':'attachment'}; filename="declaracao-${targetId}.pdf"`).send(await finish());
   });
 }

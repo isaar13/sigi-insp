@@ -46,9 +46,19 @@ async function getMissionAccess(db: typeof pool | any, user: CurrentUser): Promi
      WHERE user_id = $1 AND (expires_at IS NULL OR expires_at > now())`,
     [user.id],
   );
+  const {rows: councilRows} = await db.query(
+    `SELECT 1 FROM institutional_memberships im
+     JOIN institutional_workspaces iw ON iw.unit_id = im.unit_id
+     WHERE im.user_id = $1 AND iw.code = 'conselho'
+       AND im.revoked_at IS NULL
+       AND im.valid_from <= CURRENT_DATE
+       AND (im.valid_until IS NULL OR im.valid_until >= CURRENT_DATE)
+     LIMIT 1`,
+    [user.id],
+  );
   const roles = new Set<string>(rows.map((r: any) => r.role));
   const isProtocol = isAdmin || roles.has('protocol');
-  const isAuthority = isAdmin || roles.has('authority');
+  const isAuthority = isAdmin || roles.has('authority') || councilRows.length > 0;
   const isSupervisor = isAdmin || isManagerRole || roles.has('manager') || roles.has('service_director') || isAuthority;
   const supervisorDeptIds = rows
     .filter((r: any) => (r.role === 'manager' || r.role === 'service_director') && r.department_id != null)
@@ -272,6 +282,27 @@ async function processMissionAlerts(db: typeof pool | any, settings: MissionSett
   return sent;
 }
 
+function formatMissionCode(processId: number, createdAt: Date | string) {
+  const y = new Date(createdAt).getUTCFullYear() || new Date().getUTCFullYear();
+  return `MIS-${y}-${String(processId).padStart(6, '0')}`;
+}
+
+async function notifyHrMissionEvent(db: {query: (sql: string, params?: unknown[]) => Promise<{rows: any[]}>}, title: string, body: string) {
+  const hrUsers = (await db.query(
+    `SELECT DISTINCT u.id FROM users u
+     JOIN process_grants pg ON pg.user_id = u.id
+     WHERE u.active AND u.deleted_at IS NULL
+       AND pg.role IN ('hr', 'hr_director')
+       AND (pg.expires_at IS NULL OR pg.expires_at > now())`,
+  )).rows;
+  for (const h of hrUsers) {
+    await db.query(
+      `INSERT INTO notifications (user_id, title, body, module) VALUES ($1, $2, $3, 'processes')`,
+      [h.id, title, body],
+    );
+  }
+}
+
 export async function missionRoutes(app: FastifyInstance) {
   app.get('/api/missions/workspace', async request => {
     const user = requireUser(request);
@@ -408,6 +439,29 @@ export async function missionRoutes(app: FastifyInstance) {
         [proc.id, b.location, b.organizer_entity, b.represented_institution, b.participants, b.funding_context, b.vehicle_request_id],
       );
 
+      // Associação estruturada de participantes (sem duplicar colaboradores)
+      await db.query(
+        `INSERT INTO service_mission_participants (process_id, user_id, role_in_mission)
+         VALUES ($1, $2, 'lead')
+         ON CONFLICT (process_id, user_id) DO NOTHING`,
+        [proc.id, user.id],
+      );
+      const rawParticipantIds = Array.isArray((request.body as any)?.participant_ids) ? (request.body as any).participant_ids : [];
+      for (const pid of rawParticipantIds) {
+        const uid = Number(pid);
+        if (Number.isInteger(uid) && uid > 0 && uid !== user.id) {
+          const exists = await db.query('SELECT 1 FROM users WHERE id = $1 AND active AND deleted_at IS NULL', [uid]);
+          if (exists.rowCount) {
+            await db.query(
+              `INSERT INTO service_mission_participants (process_id, user_id, role_in_mission)
+               VALUES ($1, $2, 'participant')
+               ON CONFLICT (process_id, user_id) DO NOTHING`,
+              [proc.id, uid],
+            );
+          }
+        }
+      }
+
       await logMissionTransition(db, proc.id, user.id, 'mission_created', '', 'draft', `Missão registada: ${b.subject}`);
       return proc;
     });
@@ -461,8 +515,8 @@ export async function missionRoutes(app: FastifyInstance) {
         can_authorize: (access.isProtocol || canManageDept(access, mission.department_id)) && mission.mission_status === 'communicated',
         can_mark_completed: (mission.owner_id === user.id || access.isProtocol || canManageDept(access, mission.department_id)) && mission.mission_status === 'authorized',
         can_write_report: mission.owner_id === user.id && ['completed_mission', 'returned'].includes(mission.mission_status),
-        can_return: canManageDept(access, mission.department_id) && ['communicated', 'report_submitted'].includes(mission.mission_status),
-        can_acknowledge: canManageDept(access, mission.department_id) && mission.owner_id !== user.id && mission.mission_status === 'report_submitted',
+        can_return: (access.isAuthority || (mission.mission_status === 'communicated' && canManageDept(access, mission.department_id))) && ['communicated', 'report_submitted'].includes(mission.mission_status),
+        can_acknowledge: access.isAuthority && mission.owner_id !== user.id && mission.mission_status === 'report_submitted',
         can_send_cabinet: (access.isProtocol || canManageDept(access, mission.department_id)) && mission.mission_status === 'supervisor_acknowledged',
         can_cancel: (mission.owner_id === user.id || canManageDept(access, mission.department_id)) && !['sent_to_cabinet', 'cancelled'].includes(mission.mission_status),
       },
@@ -514,6 +568,38 @@ export async function missionRoutes(app: FastifyInstance) {
         fail(400, 'Falta o registo/anexo da comunicação prévia ao Gabinete.');
       }
       await validateDocBelongsToProcess(db, processId, b.cabinet_response_document_id);
+
+      // Evitar sobreposição indevida com férias ou ausências aprovadas para qualquer participante
+      const mStart = isoDateOrNull(row.start_date);
+      const mEnd = isoDateOrNull(row.end_date);
+      if (mStart && mEnd) {
+        const conflicts = (await db.query(
+          `WITH mission_people AS (
+             SELECT $1::int AS user_id
+             UNION
+             SELECT user_id FROM service_mission_participants WHERE process_id = $2
+           )
+           SELECT u.name AS employee_name, pt.name AS type_name, ap.start_date, ap.end_date
+           FROM mission_people mp
+           JOIN users u ON u.id = mp.user_id
+           JOIN administrative_processes ap ON ap.owner_id = mp.user_id
+           JOIN process_types pt ON pt.id = ap.type_id
+           WHERE ap.status = 'approved'
+             AND pt."group" IN ('leave', 'absence')
+             AND ap.start_date IS NOT NULL AND ap.end_date IS NOT NULL
+             AND ap.start_date <= $4::date AND ap.end_date >= $3::date
+           LIMIT 3`,
+          [row.owner_id, processId, mStart, mEnd],
+        )).rows;
+        if (conflicts.length > 0) {
+          const c = conflicts[0];
+          fail(
+            409,
+            `Não é possível autorizar a missão: ${c.employee_name} já tem "${c.type_name}" aprovado(a) entre ${fmtDatePt(isoDateOrNull(c.start_date) || '')} e ${fmtDatePt(isoDateOrNull(c.end_date) || '')}. Regularize a sobreposição antes de autorizar.`,
+          );
+        }
+      }
+
       await db.query(
         `UPDATE service_missions
          SET mission_status = 'authorized', cabinet_response_date = $1, cabinet_response_by = $2,
@@ -523,6 +609,11 @@ export async function missionRoutes(app: FastifyInstance) {
       );
       await db.query(`UPDATE administrative_processes SET status = 'analysis', version = version + 1 WHERE id = $1`, [processId]);
       await logMissionTransition(db, processId, user.id, 'mission_authorized', 'communicated', 'authorized', b.cabinet_response_note || `Autorizada com resposta do Gabinete de ${fmtDatePt(b.cabinet_response_date)}.`);
+      await notifyHrMissionEvent(
+        db,
+        `Missão autorizada (${formatMissionCode(processId, row.created_at)})`,
+        `A missão de ${row.owner_name} (${row.location || 'destino indicado'}, ${fmtDatePt(mStart || '')} a ${fmtDatePt(mEnd || '')}) foi autorizada e está refletida como «Em missão» na Efetividade.`,
+      );
     });
     return {message: 'Missão concertada / autorizada com sucesso.'};
   });
@@ -621,8 +712,8 @@ export async function missionRoutes(app: FastifyInstance) {
       const row = await fetchMissionRow(db, processId);
       if (!row) fail(404, 'Missão não encontrada.');
       const access = await getMissionAccess(db, user);
-      if (!canManageDept(access, row.department_id)) {
-        fail(403, 'Sem permissão para devolver a missão.');
+      if (!access.isAuthority && !(row.mission_status === 'communicated' && canManageDept(access, row.department_id))) {
+        fail(403, 'Apenas o Conselho Diretivo pode devolver um relatório submetido para correção.');
       }
       if (!['communicated', 'report_submitted'].includes(row.mission_status)) {
         fail(409, 'Apenas missões comunicadas ou com relatório submetido podem ser devolvidas.');
@@ -652,11 +743,11 @@ export async function missionRoutes(app: FastifyInstance) {
         fail(403, 'O próprio titular da missão não pode registar o conhecimento do superior hierárquico.');
       }
       const access = await getMissionAccess(db, user);
-      if (!canManageDept(access, row.department_id)) {
-        fail(403, 'Apenas o superior hierárquico ou a Direção podem registar o conhecimento.');
+      if (!access.isAuthority) {
+        fail(403, 'Apenas o Conselho Diretivo (ou autoridade designada) pode aprovar e registar conhecimento do relatório.');
       }
       if (row.mission_status !== 'report_submitted') {
-        fail(409, 'O conhecimento do superior exige que o relatório esteja submetido.');
+        fail(409, 'A aprovação do Conselho Diretivo exige que o relatório esteja submetido.');
       }
       await db.query(
         `UPDATE service_missions
@@ -664,9 +755,9 @@ export async function missionRoutes(app: FastifyInstance) {
          WHERE process_id = $3`,
         [user.id, b.note, processId],
       );
-      await logMissionTransition(db, processId, user.id, 'mission_supervisor_acknowledged', 'report_submitted', 'supervisor_acknowledged', b.note || 'Conhecimento registado pelo superior hierárquico.');
+      await logMissionTransition(db, processId, user.id, 'mission_supervisor_acknowledged', 'report_submitted', 'supervisor_acknowledged', b.note || 'Relatório aprovado / conhecimento registado pelo Conselho Diretivo.');
     });
-    return {message: 'Conhecimento do superior hierárquico registado.'};
+    return {message: 'Relatório aprovado pelo Conselho Diretivo.'};
   });
 
   app.post('/api/missions/:id/send-cabinet', async request => {
@@ -693,6 +784,11 @@ export async function missionRoutes(app: FastifyInstance) {
       );
       await db.query(`UPDATE administrative_processes SET status = 'approved', closed_at = now(), version = version + 1 WHERE id = $1`, [processId]);
       await logMissionTransition(db, processId, user.id, 'mission_sent_to_cabinet', 'supervisor_acknowledged', 'sent_to_cabinet', b.cabinet_sent_reference || `Enviado ao Gabinete em ${fmtDatePt(b.cabinet_sent_date)}.`);
+      await notifyHrMissionEvent(
+        db,
+        `Missão concluída (${formatMissionCode(processId, row.created_at)})`,
+        `A missão de ${row.owner_name} foi encerrada e enviada ao Gabinete. A situação na Efetividade foi atualizada automaticamente.`,
+      );
     });
     return {message: 'Missão concluída e envio ao Gabinete registado.'};
   });
@@ -717,6 +813,13 @@ export async function missionRoutes(app: FastifyInstance) {
       );
       await db.query(`UPDATE administrative_processes SET status = 'cancelled', closed_at = now(), version = version + 1 WHERE id = $1`, [processId]);
       await logMissionTransition(db, processId, user.id, 'mission_cancelled', row.mission_status, 'cancelled', b.reason);
+      if (['authorized', 'completed_mission', 'report_submitted', 'returned', 'supervisor_acknowledged'].includes(row.mission_status)) {
+        await notifyHrMissionEvent(
+          db,
+          `Missão cancelada (${formatMissionCode(processId, row.created_at)})`,
+          `A missão de ${row.owner_name} foi cancelada e removida da situação «Em missão» na Efetividade. Motivo: ${b.reason}`,
+        );
+      }
     });
     return {message: 'Missão cancelada.'};
   });

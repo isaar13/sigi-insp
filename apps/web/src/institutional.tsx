@@ -64,9 +64,9 @@ export function MyWork({data,navigate}:{data:State;navigate:(page:string)=>void}
  const bookings=data.requests.filter(request=>request.user_id===userId&&!['completed','cancelled','rejected'].includes(request.status)).slice(0,6);
  const unread=data.notifications.filter(notification=>!notification.read_at);
  const alerts=data.alerts||[];
- const shortcuts=<div className="institutional-grid">{hasModule(data.user,'tasks')&&<button className="button secondary" onClick={()=>navigate('taskmine')}>Minhas tarefas</button>}{hasModule(data.user,'transport')&&<button className="button secondary" onClick={()=>navigate('requests')}>Pedidos de viatura</button>}{hasModule(data.user,'processes')&&<button className="button secondary" onClick={()=>navigate('processleave')}>As minhas férias</button>}{hasModule(data.user,'processes')&&<button className="button secondary" onClick={()=>navigate('processabsence')}>As minhas ausências</button>}{hasModule(data.user,'procurement')&&<button className="button secondary" onClick={()=>navigate('procurementdashboard')}>Requisições</button>}{hasModule(data.user,'stocks')&&<button className="button secondary" onClick={()=>navigate('stockdashboard')}>Stocks autorizados</button>}{hasModule(data.user,'processes')&&<button className="button secondary" onClick={()=>navigate('processdashboard')}>Expediente e processos</button>}<button className="button secondary" onClick={()=>navigate('notifications')}>Notificações</button></div>;
+ const shortcuts=hasModule(data.user,'processes')?<div className="institutional-grid" style={{gridTemplateColumns:'repeat(auto-fit,minmax(220px,280px))'}}><button className="button secondary" onClick={()=>navigate('processleave')}>As minhas férias</button><button className="button secondary" onClick={()=>navigate('processabsence')}>As minhas ausências</button></div>:null;
  return <div className="stack">
-  <section className="panel"><div className="section-heading"><h2>O meu trabalho</h2><span className="count">{unread.length} notificações por ler</span></div><p className="muted">Itens abaixo vêm dos módulos a que a sua conta já tem acesso.</p>{shortcuts}</section>
+  <section className="panel"><div className="section-heading"><h2>Resumo pessoal</h2><span className="count">{unread.length} notificações por ler</span></div><p className="muted" style={{marginBottom:shortcuts?'12px':0}}>Acompanhe abaixo os seus pedidos em curso nos vários módulos. Para criar novos pedidos, use os cartões em Serviços comuns.</p>{shortcuts}</section>
   {work.errors.map((error,index)=><div className="inline-error" role="alert" key={`${index}-${error}`}>{error}</div>)}
   <section className="panel">
    <div className="section-heading"><h2>Em acompanhamento</h2>{loading&&<span role="status">A carregar…</span>}</div>
@@ -287,16 +287,143 @@ export function InstitutionalArea({code,data,navigate}:{code:WorkspaceCode;data:
  </section></div>;
 }
 export function InstitutionalAdministration({data,onChange}:{data:State;onChange:()=>Promise<unknown>}){
- const [config,setConfig]=useState<any>(null),[mandates,setMandates]=useState<any[]>([]),[revokingMandate,setRevokingMandate]=useState<any>(null),[mandateReason,setMandateReason]=useState(''),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[editing,setEditing]=useState<any>(null),[revoking,setRevoking]=useState<any>(null),[revocationReason,setRevocationReason]=useState('');
+ const [config,setConfig]=useState<any>(null),[mandates,setMandates]=useState<any[]>([]),[tab,setTab]=useState<'units'|'memberships'|'mandates'|'overview'>('memberships'),[unitSearch,setUnitSearch]=useState(''),[memberSearch,setMemberSearch]=useState(''),[newMemberOpen,setNewMemberOpen]=useState(false),[newMandateOpen,setNewMandateOpen]=useState(false),[revokingMandate,setRevokingMandate]=useState<any>(null),[mandateReason,setMandateReason]=useState(''),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[editing,setEditing]=useState<any>(null),[revoking,setRevoking]=useState<any>(null),[revocationReason,setRevocationReason]=useState('');
  async function load(){const [cfg,m]=await Promise.all([api('/api/institutional/configuration'),api<{mandates:any[]}>('/api/institutional/mandates').catch(()=>({mandates:[]}))]);setConfig(cfg);setMandates(m.mandates);}
  useEffect(()=>{void load().catch(e=>setError(e.message));},[]);
  async function mutate(path:string,body:unknown={},method='POST'){setBusy(true);setError('');setMessage('');try{const result=await api(path,body,method);await load();await onChange();setMessage(result.message);return true;}catch(e){setError((e as Error).message);return false;}finally{setBusy(false);}}
- if(!config)return <section className="panel">{error?<div role="alert">{error}<button className="button secondary" onClick={()=>{setError('');void load().catch(e=>setError(e.message));}}>Tentar novamente</button></div>:<p role="status">A carregar estrutura…</p>}</section>;
- return <div className="stack">{error&&<p className="inline-error" role="alert">{error}</p>}{message&&<p role="status">{message}</p>}<section className="panel"><h2>Estrutura institucional</h2><p>As áreas de trabalho usam as unidades orgânicas do cadastro comum. Os vínculos não atribuem competências de aprovação.</p><button className="button secondary" disabled={busy} onClick={()=>void mutate('/api/institutional/initialize')}>Preparar todas as áreas do organograma</button><p className="hint">A preparação preserva os vínculos e pais existentes e cria todos os órgãos, gabinetes, serviços, departamentos e laboratórios do organograma. Reveja as ligações superiores antes do piloto.</p><ul>{config.workspaces.map((w:any)=><li key={w.code}>{w.name} · {config.units.find((u:any)=>u.id===w.unit_id)?.name}</li>)}</ul></section>
- <InstitutionalReviewPanel revision={config}/>
- <section className="panel"><div className="section-heading"><h2>Unidades orgânicas</h2><button className="button secondary" onClick={()=>setEditing({})}>Nova unidade</button></div><div className="table-scroll"><table><thead><tr><th>Unidade</th><th>Tipo</th><th>Superior</th><th>Estado</th><th>Ação</th></tr></thead><tbody>{config.units.map((u:any)=><tr key={u.id}><td>{u.name}</td><td>{unitKinds[u.kind as keyof typeof unitKinds]}</td><td>{config.units.find((p:any)=>p.id===u.parent_id)?.name||'Sem superior'}</td><td>{u.active?'Ativa':'Inativa'}</td><td><button className="text-button" aria-label={`Editar ${u.name}`} onClick={()=>setEditing(u)}>Editar</button></td></tr>)}</tbody></table></div>
- {editing&&<form key={editing.id||'new'} className="stack institutional-form" onSubmit={async e=>{e.preventDefault();const f=e.currentTarget;const body={name:field(f,'name'),kind:field(f,'kind'),parent_id:Number(field(f,'parent_id'))||null,department_id:Number(field(f,'department_id'))||null,active:field(f,'active')==='true',valid_from:field(f,'valid_from')||null,valid_until:field(f,'valid_until')||null};if(await mutate(`/api/institutional/units${editing.id?'/'+editing.id:''}`,body,editing.id?'PATCH':'POST'))setEditing(null);}}><h3>{editing.id?'Editar unidade':'Nova unidade'}</h3><label>Designação<input name="name" defaultValue={editing.name||''} minLength={2} maxLength={140} required/></label><label>Tipo<select name="kind" defaultValue={editing.kind||'other'}>{Object.entries(unitKinds).map(([value,name])=><option key={value} value={value}>{name}</option>)}</select></label><label>Unidade superior<select name="parent_id" defaultValue={editing.parent_id||''}><option value="">Sem superior</option>{config.units.filter((u:any)=>u.active&&u.id!==editing.id).map((u:any)=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label><label>Departamento de compatibilidade<select name="department_id" defaultValue={editing.department_id||''}><option value="">Sem associação</option>{data.departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label><label>Estado<select name="active" defaultValue={String(editing.active??true)}><option value="true">Ativa</option><option value="false">Inativa</option></select></label><DateField label="Vigência inicial" name="valid_from" defaultValue={editing.valid_from||''}/><DateField label="Vigência final" name="valid_until" defaultValue={editing.valid_until||''}/><div><button className="button primary" disabled={busy}>Guardar unidade</button><button className="button secondary" type="button" onClick={()=>setEditing(null)}>Fechar edição</button></div></form>}</section>
- <section className="panel"><h2>Vínculos institucionais</h2><form className="stack institutional-form" onSubmit={async e=>{e.preventDefault();const f=e.currentTarget;if(await mutate('/api/institutional/memberships',{user_id:Number(field(f,'user_id')),unit_id:Number(field(f,'unit_id')),responsibility:field(f,'responsibility'),justification:field(f,'justification'),valid_from:field(f,'valid_from'),valid_until:field(f,'valid_until')||null}))f.reset();}}><label>Utilizador<select name="user_id" required><option value="">Selecione</option>{data.users.filter(u=>u.active).map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label><label>Unidade<select name="unit_id" required><option value="">Selecione</option>{config.units.filter((u:any)=>u.active).map((u:any)=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label><label>Responsabilidade<input name="responsibility" minLength={3} maxLength={160} required/></label><label>Fundamento da atribuição<textarea name="justification" minLength={10} maxLength={1000} required/></label><DateField label="Início" name="valid_from" defaultValue={localDate()} required/><DateField label="Fim, se aplicável" name="valid_until"/><button className="button primary" disabled={busy}>Registar vínculo</button></form><div className="table-scroll"><table><thead><tr><th>Utilizador / unidade</th><th>Responsabilidade</th><th>Vigência</th><th>Estado / ação</th></tr></thead><tbody>{config.memberships.map((m:any)=><tr key={m.id}><td>{m.person}<br/>{m.unit}</td><td>{m.responsibility}</td><td>{day(m.valid_from)} → {m.valid_until?day(m.valid_until):'Sem fim'}</td><td>{m.revoked_at?<span>Revogado{m.revocation_reason&&<small> · {m.revocation_reason}</small>}</span>:<button className="text-button" disabled={busy} onClick={()=>{setRevoking(m);setRevocationReason('');}}>Revogar vínculo</button>}</td></tr>)}</tbody></table></div>{revoking&&<form className="stack institutional-form" onSubmit={async event=>{event.preventDefault();if(await mutate(`/api/institutional/memberships/${revoking.id}/revoke`,{reason:revocationReason})){setRevoking(null);setRevocationReason('');}}}><h3>Revogar vínculo — {revoking.person}</h3><p>{revoking.unit} · {revoking.responsibility}</p><label>Fundamento da revogação<textarea autoFocus aria-label="Fundamento da revogação" required minLength={10} maxLength={1000} value={revocationReason} disabled={busy} onChange={event=>setRevocationReason(event.target.value)}/></label><div><button className="button destructive" disabled={busy}>Registar revogação do vínculo</button><button type="button" className="button secondary" disabled={busy} onClick={()=>setRevoking(null)}>Cancelar revogação</button></div></form>}</section>
- <section className="panel"><h2>Mandatos funcionais e fiscalização (proposta SP-11.05)</h2><p className="hint">Permite testar a atribuição formal de mandatos de auditoria funcional, Fiscal Único e consulta do Conselho com vigência e revogação auditada.</p><form className="stack institutional-form" onSubmit={async e=>{e.preventDefault();const f=e.currentTarget;if(await mutate('/api/institutional/mandates',{user_id:Number(field(f,'user_id')),mandate_type:field(f,'mandate_type'),scope_code:field(f,'scope_code')||null,justification:field(f,'justification'),valid_from:field(f,'valid_from'),valid_until:field(f,'valid_until')||null}))f.reset();}}><label>Titular do mandato<select name="user_id" required><option value="">Selecione</option>{data.users.filter(u=>u.active).map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label><label>Tipo de mandato<select name="mandate_type" required><option value="auditoria_funcional">Auditoria funcional (leitura completa de auditoria)</option><option value="fiscal_unico">Fiscal Único (controlo orçamental e patrimonial)</option><option value="consulta_conselho">Consulta alargada do Conselho</option><option value="supervisao_area">Supervisão de área</option></select></label><label>Área específica (opcional)<select name="scope_code"><option value="">Transversal (todas)</option>{workspaceCodes.map(c=><option key={c} value={c}>{workspaceCatalog[c].name}</option>)}</select></label><label>Fundamento institucional<textarea name="justification" minLength={10} maxLength={1000} required placeholder="Ex: Deliberação de ensaio para validação do Conselho e Fiscal Único"/></label><DateField label="Início" name="valid_from" defaultValue={localDate()} required/><DateField label="Fim (opcional)" name="valid_until"/><button className="button primary" disabled={busy}>Registar mandato</button></form><div className="table-scroll"><table><thead><tr><th>Titular / tipo</th><th>Âmbito</th><th>Vigência</th><th>Estado / ação</th></tr></thead><tbody>{mandates.map((m:any)=><tr key={m.id}><td>{m.user_name}<br/><small>{m.mandate_type}</small></td><td>{m.scope_code?workspaceCatalog[m.scope_code as WorkspaceCode]?.name:'Transversal'}<br/><small>{m.justification}</small></td><td>{day(m.valid_from)} → {m.valid_until?day(m.valid_until):'Sem fim'}</td><td>{m.revoked_at?<span>Revogado{m.revocation_reason&&<small> · {m.revocation_reason}</small>}</span>:<button className="text-button" disabled={busy} onClick={()=>{setRevokingMandate(m);setMandateReason('');}}>Revogar mandato</button>}</td></tr>)}</tbody></table></div>{revokingMandate&&<form className="stack institutional-form" onSubmit={async event=>{event.preventDefault();if(await mutate(`/api/institutional/mandates/${revokingMandate.id}/revoke`,{reason:mandateReason})){setRevokingMandate(null);setMandateReason('');}}}><h3>Revogar mandato — {revokingMandate.user_name}</h3><label>Motivo da revogação<textarea autoFocus required minLength={10} maxLength={1000} value={mandateReason} disabled={busy} onChange={e=>setMandateReason(e.target.value)}/></label><div><button className="button destructive" disabled={busy}>Confirmar revogação</button><button type="button" className="button secondary" disabled={busy} onClick={()=>setRevokingMandate(null)}>Cancelar</button></div></form>}</section>
+ if(!config)return <section className="panel pl-compact-panel">{error?<div role="alert">{error}<button className="button secondary" onClick={()=>{setError('');void load().catch(e=>setError(e.message));}}>Tentar novamente</button></div>:<p role="status">A carregar estrutura…</p>}</section>;
+ const activeUnits=config.units.filter((u:any)=>u.active).length;
+ const activeMembers=config.memberships.filter((m:any)=>!m.revoked_at).length;
+ const activeMandates=mandates.filter((m:any)=>!m.revoked_at).length;
+ const unitQ=unitSearch.trim().toLocaleLowerCase('pt');
+ const filteredUnits=config.units.filter((u:any)=>!unitQ||u.name.toLocaleLowerCase('pt').includes(unitQ));
+ const memberQ=memberSearch.trim().toLocaleLowerCase('pt');
+ const filteredMembers=config.memberships.filter((m:any)=>!memberQ||`${m.person} ${m.unit} ${m.responsibility}`.toLocaleLowerCase('pt').includes(memberQ));
+ const mandateLabels:Record<string,string>={auditoria_funcional:'Auditoria funcional',fiscal_unico:'Fiscal Único',consulta_conselho:'Consulta do Conselho',supervisao_area:'Supervisão de área'};
+ return <div className="stack" style={{gap:'14px'}}>
+  {error&&<p className="inline-error" role="alert">{error}</p>}
+  {message&&<div className="panel" role="status" style={{borderColor:'#bbf7d0',background:'#f0fdf4',color:'#166534',padding:'10px 14px',margin:0}}>{message}</div>}
+  <section className="panel pl-compact-panel">
+   <div className="section-heading" style={{flexWrap:'wrap',gap:'10px',marginBottom:'10px'}}>
+    <p className="muted" style={{margin:0,fontSize:'13px'}}>Unidades orgânicas, vínculos com vigência e mandatos funcionais. Os vínculos não atribuem competências de aprovação.</p>
+    <button className="button secondary" style={{padding:'8px 12px',fontSize:'12px'}} disabled={busy} onClick={()=>void mutate('/api/institutional/initialize')}>Preparar todas as áreas do organograma</button>
+   </div>
+   <StatStrip ariaLabel="Resumo da estrutura institucional" items={[
+    {label:'Áreas do organograma',value:config.workspaces.length,accent:true},
+    {label:'Unidades ativas',value:activeUnits,accent:activeUnits>0},
+    {label:'Vínculos vigentes',value:activeMembers,accent:activeMembers>0},
+    {label:'Mandatos ativos',value:activeMandates,accent:activeMandates>0},
+   ]}/>
+   <UnderlineTabs<'memberships'|'units'|'mandates'|'overview'>
+    ariaLabel="Secções de estrutura e vínculos"
+    activeKey={tab}
+    onChange={setTab}
+    items={[
+     {key:'memberships',label:'Vínculos institucionais',count:config.memberships.length},
+     {key:'units',label:'Unidades orgânicas',count:config.units.length},
+     {key:'mandates',label:'Mandatos funcionais',count:mandates.length},
+     {key:'overview',label:'Áreas e revisão',count:config.workspaces.length},
+    ]}
+   />
+  </section>
+
+  {tab==='memberships'&&<section className="panel pl-compact-panel">
+   <div className="section-heading" style={{flexWrap:'wrap',gap:'10px',marginBottom:'12px'}}>
+    <h2>Vínculos institucionais ({filteredMembers.length})</h2>
+    <div className="actions" style={{flexWrap:'wrap',gap:'8px'}}>
+     <input type="search" value={memberSearch} onChange={e=>setMemberSearch(e.target.value)} placeholder="Pesquisar pessoa ou unidade…" style={{height:'38px',minWidth:'220px'}}/>
+     <button className="button primary" style={{padding:'8px 14px',fontSize:'12.5px'}} onClick={()=>setNewMemberOpen(true)}><Plus size={15}/> Registar vínculo</button>
+    </div>
+   </div>
+   {filteredMembers.length?<div className="table-scroll-responsive"><table className="data-table data-table-compact"><thead><tr><th>Utilizador</th><th>Unidade</th><th>Responsabilidade</th><th>Vigência</th><th>Estado</th><th className="action-col sticky-actions">Ações</th></tr></thead><tbody>{filteredMembers.map((m:any)=><tr key={m.id}>
+    <td><strong>{m.person}</strong></td>
+    <td style={{whiteSpace:'normal',maxWidth:'240px'}}>{m.unit}</td>
+    <td style={{whiteSpace:'normal',maxWidth:'200px'}}>{m.responsibility}</td>
+    <td style={{whiteSpace:'nowrap',fontSize:'12px'}}>{day(m.valid_from)} → {m.valid_until?day(m.valid_until):'Sem fim'}</td>
+    <td><span className={`mywork-status ${m.revoked_at?'is-draft':'is-approved'}`}>{m.revoked_at?'Revogado':'Vigente'}</span>{m.revoked_at&&m.revocation_reason&&<small className="muted" style={{display:'block',maxWidth:'180px'}}>{m.revocation_reason}</small>}</td>
+    <td className="action-col sticky-actions">{!m.revoked_at&&<button className="text-button danger" disabled={busy} onClick={()=>{setRevoking(m);setRevocationReason('');}}>Revogar</button>}</td>
+   </tr>)}</tbody></table></div>:<EmptyState title="Sem vínculos registados" text="Clique em «Registar vínculo» para associar um utilizador a uma unidade orgânica."/>}
+  </section>}
+
+  {tab==='units'&&<section className="panel pl-compact-panel">
+   <div className="section-heading" style={{flexWrap:'wrap',gap:'10px',marginBottom:'12px'}}>
+    <h2>Unidades orgânicas ({filteredUnits.length})</h2>
+    <div className="actions" style={{flexWrap:'wrap',gap:'8px'}}>
+     <input type="search" value={unitSearch} onChange={e=>setUnitSearch(e.target.value)} placeholder="Pesquisar unidade…" style={{height:'38px',minWidth:'220px'}}/>
+     <button className="button primary" style={{padding:'8px 14px',fontSize:'12.5px'}} onClick={()=>setEditing({})}><Plus size={15}/> Nova unidade</button>
+    </div>
+   </div>
+   <div className="table-scroll-responsive"><table className="data-table data-table-compact"><thead><tr><th>Unidade</th><th>Tipo</th><th>Superior</th><th>Estado</th><th className="action-col sticky-actions">Ações</th></tr></thead><tbody>{filteredUnits.map((u:any)=><tr key={u.id}>
+    <td style={{whiteSpace:'normal',maxWidth:'300px'}}><strong>{u.name}</strong></td>
+    <td style={{whiteSpace:'nowrap'}}>{unitKinds[u.kind as keyof typeof unitKinds]}</td>
+    <td style={{whiteSpace:'normal',maxWidth:'240px'}} className="muted">{config.units.find((p:any)=>p.id===u.parent_id)?.name||'Sem superior'}</td>
+    <td><span className={`mywork-status ${u.active?'is-approved':'is-draft'}`}>{u.active?'Ativa':'Inativa'}</span></td>
+    <td className="action-col sticky-actions"><ActionRow><ActionIconButton variant="edit" label={`Editar ${u.name}`} onClick={()=>setEditing(u)}/></ActionRow></td>
+   </tr>)}</tbody></table></div>
+  </section>}
+
+  {tab==='mandates'&&<section className="panel pl-compact-panel">
+   <div className="section-heading" style={{flexWrap:'wrap',gap:'10px',marginBottom:'12px'}}>
+    <div><h2>Mandatos funcionais e fiscalização</h2><p className="muted" style={{margin:'2px 0 0',fontSize:'13px'}}>Auditoria funcional, Fiscal Único, consulta do Conselho e supervisão de área com vigência auditada.</p></div>
+    <button className="button primary" style={{padding:'8px 14px',fontSize:'12.5px'}} onClick={()=>setNewMandateOpen(true)}><Plus size={15}/> Registar mandato</button>
+   </div>
+   {mandates.length?<div className="table-scroll-responsive"><table className="data-table data-table-compact"><thead><tr><th>Titular</th><th>Tipo</th><th>Âmbito</th><th>Vigência</th><th>Estado</th><th className="action-col sticky-actions">Ações</th></tr></thead><tbody>{mandates.map((m:any)=><tr key={m.id}>
+    <td><strong>{m.user_name}</strong></td>
+    <td style={{whiteSpace:'nowrap'}}>{mandateLabels[m.mandate_type]||m.mandate_type}</td>
+    <td style={{whiteSpace:'normal',maxWidth:'260px'}}>{m.scope_code?workspaceCatalog[m.scope_code as WorkspaceCode]?.name:'Transversal'}<small className="muted" style={{display:'block'}}>{m.justification}</small></td>
+    <td style={{whiteSpace:'nowrap',fontSize:'12px'}}>{day(m.valid_from)} → {m.valid_until?day(m.valid_until):'Sem fim'}</td>
+    <td><span className={`mywork-status ${m.revoked_at?'is-draft':'is-approved'}`}>{m.revoked_at?'Revogado':'Ativo'}</span></td>
+    <td className="action-col sticky-actions">{!m.revoked_at&&<button className="text-button danger" disabled={busy} onClick={()=>{setRevokingMandate(m);setMandateReason('');}}>Revogar</button>}</td>
+   </tr>)}</tbody></table></div>:<EmptyState title="Sem mandatos registados" text="Clique em «Registar mandato» para atribuir um mandato formal com vigência."/>}
+  </section>}
+
+  {tab==='overview'&&<div className="stack" style={{gap:'14px'}}>
+   <section className="panel pl-compact-panel">
+    <div className="section-heading" style={{marginBottom:'10px'}}><h2>Áreas de trabalho ligadas ({config.workspaces.length})</h2></div>
+    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(260px, 1fr))',gap:'10px'}}>
+     {config.workspaces.map((w:any)=><article key={w.code} style={{padding:'12px',background:'#f8fafc',border:'1px solid #e2e8f0',borderRadius:'8px'}}>
+      <strong style={{display:'block',fontSize:'13.5px',color:'#0f172a'}}>{w.name}</strong>
+      <small className="muted" style={{display:'block',marginTop:'2px'}}>{config.units.find((u:any)=>u.id===w.unit_id)?.name||'Sem unidade associada'}</small>
+     </article>)}
+    </div>
+   </section>
+   <InstitutionalReviewPanel revision={config}/>
+  </div>}
+
+  {newMemberOpen&&<BaseFormModal formId="new-member-form" size="md" title="Registar vínculo institucional" subtitle="Associação com vigência e fundamento" module="Estrutura e vínculos" busy={busy} error={error||undefined} submitLabel="Registar vínculo" onClose={()=>setNewMemberOpen(false)} onSubmit={async e=>{e.preventDefault();const f=e.currentTarget;if(await mutate('/api/institutional/memberships',{user_id:Number(field(f,'user_id')),unit_id:Number(field(f,'unit_id')),responsibility:field(f,'responsibility'),justification:field(f,'justification'),valid_from:field(f,'valid_from'),valid_until:field(f,'valid_until')||null}))setNewMemberOpen(false);}}>
+   <label>Utilizador<select name="user_id" required><option value="">Selecione</option>{data.users.filter(u=>u.active).map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
+   <label>Unidade<select name="unit_id" required><option value="">Selecione</option>{config.units.filter((u:any)=>u.active).map((u:any)=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
+   <label className="full">Responsabilidade<input name="responsibility" minLength={3} maxLength={160} required/></label>
+   <label className="full">Fundamento da atribuição<textarea name="justification" minLength={10} maxLength={1000} required rows={2}/></label>
+   <DateField label="Início" name="valid_from" defaultValue={localDate()} required/>
+   <DateField label="Fim (se aplicável)" name="valid_until"/>
+  </BaseFormModal>}
+
+  {newMandateOpen&&<BaseFormModal formId="new-mandate-form" size="md" title="Registar mandato funcional" subtitle="Auditoria, Fiscal Único, Conselho ou supervisão" module="Estrutura e vínculos" busy={busy} error={error||undefined} submitLabel="Registar mandato" onClose={()=>setNewMandateOpen(false)} onSubmit={async e=>{e.preventDefault();const f=e.currentTarget;if(await mutate('/api/institutional/mandates',{user_id:Number(field(f,'user_id')),mandate_type:field(f,'mandate_type'),scope_code:field(f,'scope_code')||null,justification:field(f,'justification'),valid_from:field(f,'valid_from'),valid_until:field(f,'valid_until')||null}))setNewMandateOpen(false);}}>
+   <label>Titular do mandato<select name="user_id" required><option value="">Selecione</option>{data.users.filter(u=>u.active).map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
+   <label>Tipo de mandato<select name="mandate_type" required><option value="auditoria_funcional">Auditoria funcional</option><option value="fiscal_unico">Fiscal Único</option><option value="consulta_conselho">Consulta alargada do Conselho</option><option value="supervisao_area">Supervisão de área</option></select></label>
+   <label className="full">Área específica (opcional)<select name="scope_code"><option value="">Transversal (todas)</option>{workspaceCodes.map(c=><option key={c} value={c}>{workspaceCatalog[c].name}</option>)}</select></label>
+   <label className="full">Fundamento institucional<textarea name="justification" minLength={10} maxLength={1000} required rows={2}/></label>
+   <DateField label="Início" name="valid_from" defaultValue={localDate()} required/>
+   <DateField label="Fim (opcional)" name="valid_until"/>
+  </BaseFormModal>}
+
+  {editing&&<BaseFormModal formId="unit-form" size="md" title={editing.id?'Editar unidade':'Nova unidade'} subtitle="Cadastro de unidades orgânicas" module="Estrutura e vínculos" busy={busy} error={error||undefined} submitLabel="Guardar unidade" onClose={()=>setEditing(null)} onSubmit={async e=>{e.preventDefault();const f=e.currentTarget;const body={name:field(f,'name'),kind:field(f,'kind'),parent_id:Number(field(f,'parent_id'))||null,department_id:Number(field(f,'department_id'))||null,active:field(f,'active')==='true',valid_from:field(f,'valid_from')||null,valid_until:field(f,'valid_until')||null};if(await mutate(`/api/institutional/units${editing.id?'/'+editing.id:''}`,body,editing.id?'PATCH':'POST'))setEditing(null);}}>
+   <label className="full">Designação<input name="name" defaultValue={editing.name||''} minLength={2} maxLength={140} required/></label>
+   <label>Tipo<select name="kind" defaultValue={editing.kind||'other'}>{Object.entries(unitKinds).map(([value,name])=><option key={value} value={value}>{name}</option>)}</select></label>
+   <label>Estado<select name="active" defaultValue={String(editing.active??true)}><option value="true">Ativa</option><option value="false">Inativa</option></select></label>
+   <label className="full">Unidade superior<select name="parent_id" defaultValue={editing.parent_id||''}><option value="">Sem superior</option>{config.units.filter((u:any)=>u.active&&u.id!==editing.id).map((u:any)=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
+   <label className="full">Departamento de compatibilidade<select name="department_id" defaultValue={editing.department_id||''}><option value="">Sem associação</option>{data.departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+   <DateField label="Vigência inicial" name="valid_from" defaultValue={editing.valid_from||''}/>
+   <DateField label="Vigência final" name="valid_until" defaultValue={editing.valid_until||''}/>
+  </BaseFormModal>}
+
+  {revoking&&<BaseFormModal formId="revoke-member-form" size="md" title={`Revogar vínculo — ${revoking.person}`} subtitle={`${revoking.unit} · ${revoking.responsibility}`} module="Estrutura e vínculos" busy={busy} error={error||undefined} submitLabel="Confirmar revogação" onClose={()=>setRevoking(null)} onSubmit={async event=>{event.preventDefault();if(await mutate(`/api/institutional/memberships/${revoking.id}/revoke`,{reason:revocationReason})){setRevoking(null);setRevocationReason('');}}}>
+   <label className="full">Fundamento da revogação<textarea autoFocus required minLength={10} maxLength={1000} rows={3} value={revocationReason} disabled={busy} onChange={event=>setRevocationReason(event.target.value)}/></label>
+  </BaseFormModal>}
+
+  {revokingMandate&&<BaseFormModal formId="revoke-mandate-form" size="md" title={`Revogar mandato — ${revokingMandate.user_name}`} module="Estrutura e vínculos" busy={busy} error={error||undefined} submitLabel="Confirmar revogação" onClose={()=>setRevokingMandate(null)} onSubmit={async event=>{event.preventDefault();if(await mutate(`/api/institutional/mandates/${revokingMandate.id}/revoke`,{reason:mandateReason})){setRevokingMandate(null);setMandateReason('');}}}>
+   <label className="full">Motivo da revogação<textarea autoFocus required minLength={10} maxLength={1000} rows={3} value={mandateReason} disabled={busy} onChange={e=>setMandateReason(e.target.value)}/></label>
+  </BaseFormModal>}
  </div>;
 }

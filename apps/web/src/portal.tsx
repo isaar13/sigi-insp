@@ -1,5 +1,5 @@
 import React from 'react';
-import {ArrowRight,ArrowUpRight,Building2,CarFront,ClipboardCheck,ShieldCheck,Package,ClipboardList,FolderOpen,Monitor,Headset,UserRound} from 'lucide-react';
+import {ArrowRight,ArrowUpRight,Building2,CalendarDays,CarFront,ClipboardCheck,ShieldCheck,Package,ClipboardList,FolderOpen,Monitor,Headset,UserRound,UserX} from 'lucide-react';
 import type {Module,State} from '../../../packages/shared/index.js';
 import {hasModule} from '../../../packages/shared/index.js';
 import {moduleGovernance} from '../../../packages/shared/institutional.js';
@@ -21,17 +21,6 @@ interface QuickServiceSpec{
 }
 
 const quickServices:QuickServiceSpec[]=[
- {
-  key:'mywork',
-  href:'/meu-trabalho',
-  page:'mywork',
-  className:'tasks-module',
-  icon:<UserRound size={22}/>,
-  category:'PESSOAL',
-  title:'O meu trabalho',
-  actionText:'As minhas férias, ausências e notificações',
-  cta:'Abrir',
- },
  {
   key:'transport',
   module:'transport',
@@ -157,12 +146,45 @@ export function PortalHome({data,navigate}:{data:State;navigate:(page:string)=>v
  const activeGroups=[...grouped.entries()].filter(([,items])=>items.length>0);
 
  return <div className="portal-home">
+  <section className="panel portal-personal-panel" style={{marginBottom:'16px'}}>
+   <div className="portal-personal-head">
+    <span className="portal-tag">O MEU ESPAÇO</span>
+    <span className="muted" style={{fontSize:'12.5px'}}>Resumo pessoal e pedidos de RH da sua conta.</span>
+   </div>
+   <div className="portal-personal-grid">
+    <a href="/meu-trabalho" className="portal-personal-card" onClick={e=>{e.preventDefault();navigate('mywork');}}>
+     <span className="portal-personal-icon"><UserRound size={18}/></span>
+     <div className="portal-personal-text">
+      <strong>O meu trabalho</strong>
+      <small>Pedidos ativos, documentos e alertas</small>
+     </div>
+     <ArrowUpRight size={15} className="portal-personal-arrow"/>
+    </a>
+    {hasModule(data.user,'processes')&&<a href="/processos/ferias" className="portal-personal-card" onClick={e=>{e.preventDefault();navigate('processleave');}}>
+     <span className="portal-personal-icon"><CalendarDays size={18}/></span>
+     <div className="portal-personal-text">
+      <strong>As minhas férias</strong>
+      <small>Planear férias e ver aprovações</small>
+     </div>
+     <ArrowUpRight size={15} className="portal-personal-arrow"/>
+    </a>}
+    {hasModule(data.user,'processes')&&<a href="/processos/ausencias" className="portal-personal-card" onClick={e=>{e.preventDefault();navigate('processabsence');}}>
+     <span className="portal-personal-icon"><UserX size={18}/></span>
+     <div className="portal-personal-text">
+      <strong>As minhas ausências</strong>
+      <small>Comunicar e justificar ausências</small>
+     </div>
+     <ArrowUpRight size={15} className="portal-personal-arrow"/>
+    </a>}
+   </div>
+  </section>
+
   <section className="panel" style={{marginBottom:'24px'}}>
    <div className="section-heading" style={{marginBottom:'16px'}}>
     <div>
      <span className="portal-tag">ACESSO DIÁRIO</span>
      <h2 style={{fontSize:'clamp(20px,2vw,26px)',margin:'8px 0 4px'}}>Serviços comuns</h2>
-     <p className="muted" style={{margin:0}}>Ferramentas partilhadas por todos os departamentos para o trabalho do dia a dia.</p>
+     <p className="muted" style={{margin:0}}>Módulos partilhados por todos os departamentos para criar e gerir pedidos.</p>
     </div>
    </div>
    <div className="portal-services-grid">

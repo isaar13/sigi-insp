@@ -109,6 +109,49 @@ async function submitProcess(db:DB,actor:number,processId:number,expectedVersion
 }
 
 export async function processRoutes(app:FastifyInstance){
+ app.get('/api/processes/search',async r=>{
+  const actor=requireUser(r),gs=await grants(pool,actor.id);
+  const q=z.object({
+   q:z.string().trim().max(120).optional(),
+   status:z.string().optional(),
+   group:z.string().optional(),
+   type_id:z.coerce.number().int().positive().optional(),
+   department_id:z.coerce.number().int().positive().optional(),
+   owner_id:z.coerce.number().int().positive().optional(),
+   from:z.string().date().optional(),
+   until:z.string().date().optional(),
+   start_date:z.string().date().optional(),
+   end_date:z.string().date().optional(),
+   sort:z.enum(['created_at','code','owner','status']).default('created_at'),
+   dir:z.enum(['asc','desc']).default('desc'),
+   page:z.coerce.number().int().min(1).default(1),
+   page_size:z.coerce.number().int().min(1).max(100).default(10),
+  }).parse(r.query);
+  const rows=(await pool.query(`${select} WHERE p.owner_id=$1 OR p.registered_by=$1 OR EXISTS(SELECT 1 FROM process_grants g WHERE g.user_id=$1 AND (g.expires_at IS NULL OR g.expires_at>now()) AND (g.type_id IS NULL OR g.type_id=p.type_id) AND (g.department_id IS NULL OR g.department_id=p.department_id OR g.department_id=p.responsible_department_id)) ORDER BY p.created_at DESC,p.id DESC`,[actor.id])).rows.map(p=>({...p,...permissions(p,actor.id,gs)})).filter(p=>p.can_read).map(publicProcess);
+  const needle=(q.q||'').toLocaleLowerCase('pt');
+  const filtered=rows.filter(p=>{
+   if(q.group&&q.group!=='all'&&p.group!==q.group)return false;
+   if(q.status&&p.status!==q.status)return false;
+   if(q.type_id&&p.type_id!==q.type_id)return false;
+   if(q.department_id&&p.department_id!==q.department_id&&p.responsible_department_id!==q.department_id)return false;
+   if(q.owner_id&&p.owner_id!==q.owner_id)return false;
+   if(q.from&&String(p.created_at).slice(0,10)<q.from)return false;
+   if(q.until&&String(p.created_at).slice(0,10)>q.until)return false;
+   if(q.start_date&&(!p.start_date||String(p.start_date).slice(0,10)<q.start_date))return false;
+   if(q.end_date&&(!p.end_date||String(p.end_date).slice(0,10)>q.end_date))return false;
+   if(needle&&!`${p.code} ${p.subject} ${p.owner} ${p.type}`.toLocaleLowerCase('pt').includes(needle))return false;
+   return true;
+  });
+  const mult=q.dir==='asc'?1:-1;
+  filtered.sort((a,b)=>{
+   const va=q.sort==='created_at'?String(a.created_at):q.sort==='code'?a.code:q.sort==='owner'?a.owner:a.status;
+   const vb=q.sort==='created_at'?String(b.created_at):q.sort==='code'?b.code:q.sort==='owner'?b.owner:b.status;
+   return va.localeCompare(vb,'pt')*mult;
+  });
+  const total=filtered.length,pageCount=Math.max(1,Math.ceil(total/q.page_size)),page=Math.min(q.page,pageCount);
+  const offset=(page-1)*q.page_size,items=filtered.slice(offset,offset+q.page_size);
+  return {items,total,page,page_size:q.page_size,page_count:pageCount,start:total?offset+1:0,end:total?offset+items.length:0};
+ });
  app.get('/api/processes/leave-map',async r=>{
   const actor=requireUser(r),query=z.object({year:z.coerce.number().int().min(1900).max(2200),department_id:z.coerce.number().int().positive().optional()}).parse(r.query),gs=await grants(pool,actor.id);
   const profile=(await pool.query('SELECT department_id FROM users WHERE id=$1 AND active AND deleted_at IS NULL',[actor.id])).rows[0];if(!profile)fail(403,'A conta já não está ativa.');
@@ -123,7 +166,9 @@ export async function processRoutes(app:FastifyInstance){
   const requestedDepartment=query.department_id;
   if(requestedDepartment&&!visibleDepartments.has(requestedDepartment))fail(403,'Não tem acesso ao mapa de férias desse serviço.');
   const departmentIds=requestedDepartment?[requestedDepartment]:[...visibleDepartments];
-  const people=(await pool.query("SELECT id,name,department_id FROM users WHERE active AND deleted_at IS NULL AND 'processes'=ANY(modules) AND (id=$1 OR department_id=ANY($2::int[])) ORDER BY name",[actor.id,departmentIds])).rows;
+  const people=requestedDepartment
+   ?(await pool.query("SELECT id,name,department_id FROM users WHERE active AND deleted_at IS NULL AND 'processes'=ANY(modules) AND department_id=$1 ORDER BY name",[requestedDepartment])).rows
+   :(await pool.query("SELECT id,name,department_id FROM users WHERE active AND deleted_at IS NULL AND 'processes'=ANY(modules) AND (id=$1 OR department_id=ANY($2::int[])) ORDER BY name",[actor.id,departmentIds])).rows;
   const periods=(await pool.query(`SELECT p.id,p.owner_id,u.name employee,u.department_id,d.name department,p.start_date,p.end_date,p.status,p.subject,coalesce((p.leave_days->>$1::text)::numeric,0) days
    FROM administrative_processes p JOIN process_types t ON t.id=p.type_id JOIN users u ON u.id=p.owner_id LEFT JOIN departments d ON d.id=u.department_id
    WHERE t."group"='leave' AND p.start_date IS NOT NULL AND p.end_date IS NOT NULL
@@ -177,7 +222,7 @@ export async function processRoutes(app:FastifyInstance){
   const b=version.extend({action:z.enum(['advance','return','reject','cancel','clarify','opinion','dispatch','forward','document_status','archive','purge']),note:z.string().trim().min(3).max(3000),department_id:z.number().int().positive().optional(),document_status:z.enum(['received','checked','incomplete','registered']).optional()}).parse(r.body);
   const deletedFiles:string[]=[];await transaction(async db=>{const a=await actorLock(db,r),p=await visible(db,a.id,idOf(r),true),gs=await grants(db,a.id);let status=p.status,step=p.step;if(p.version!==b.version)fail(409,'O processo foi atualizado entretanto.');if(b.action==='archive'){if(!p.can_archive)fail(403,'O arquivo exige uma decisão concluída e função competente.');await db.query("UPDATE administrative_processes SET status='archived',retain_until=CASE WHEN $1::int IS NULL THEN NULL ELSE CURRENT_DATE+$1::int END,version=version+1 WHERE id=$2",[p.retention_days,p.id]);}else if(b.action==='purge'){if(!p.can_purge||!p.retain_until||p.retain_until>(await db.query('SELECT CURRENT_DATE d')).rows[0].d)fail(403,'A eliminação documental exige arquivo, prazo de retenção cumprido e função expressa.');if((await db.query('SELECT 1 FROM process_documents WHERE process_id=$1 AND medical AND deleted_at IS NULL LIMIT 1',[p.id])).rowCount&&!scoped(gs,'medical',p))fail(403,'A eliminação de documentos clínicos exige autorização médica expressa.');deletedFiles.push(...(await db.query('SELECT stored_name FROM process_documents WHERE process_id=$1',[p.id])).rows.map(d=>d.stored_name));await db.query("UPDATE process_documents SET deleted_at=coalesce(deleted_at,now()),original_name='Documento eliminado' WHERE process_id=$1",[p.id]);await db.query("UPDATE process_events SET note='' WHERE process_id=$1",[p.id]);await db.query("UPDATE administrative_processes SET description='',applicant_identification='',subject='Processo arquivado — conteúdo eliminado',version=version+1 WHERE id=$1",[p.id]);}else if(b.action==='cancel'){status='cancelled';if(p.owner_id!==a.id||closed.has(p.status))fail(403,'Só o requerente pode cancelar pedidos por decidir.');await db.query("UPDATE administrative_processes SET status='cancelled',closed_at=now(),version=version+1 WHERE id=$1",[p.id]);}else{
     if(!p.can_act||closed.has(p.status))fail(403,'Não tem competência para esta etapa ou o processo está concluído.');
-    if(b.action==='advance'){step++;status=step>=p.workflow_snapshot.length?'approved':'analysis';if(status==='approved'&&p.group==='leave')await approveLeave(db,p,a.id);}
+    if(b.action==='advance'){step++;if(p.group==='leave'){const ownerGrants=await grants(db,p.owner_id);const ownerIsDirector=ownerGrants.some(g=>g.role==='service_director'&&(g.type_id===null||g.type_id===p.type_id));if(ownerIsDirector){while(step<p.workflow_snapshot.length&&p.workflow_snapshot[step]?.role==='service_director')step++;if(step<p.workflow_snapshot.length&&p.workflow_snapshot[step]?.role==='hr'&&p.workflow_snapshot[step-1]?.role==='service_director')step++;}}status=step>=p.workflow_snapshot.length?'approved':'analysis';if(status==='approved'&&p.group==='leave')await approveLeave(db,p,a.id);}
     if(b.action==='return')status='returned';if(b.action==='clarify')status='clarification';if(b.action==='reject')status='rejected';
     if(b.action==='forward'&&!b.department_id)fail(400,'Indique o serviço de destino.');if(b.action==='forward'&&p.workflow_snapshot[p.step]?.department_id&&p.workflow_snapshot[p.step].department_id!==b.department_id)fail(400,'Esta etapa tem um serviço competente fixo. Siga o fluxo validado ou peça a revisão institucional da configuração.');
     if(b.action==='document_status'&&(!b.document_status||!scoped(gs,'hr',p)&&!scoped(gs,'protocol',p)&&!scoped(gs,'medical',p)))fail(403,'A situação documental exige função de conferência.');
@@ -194,7 +239,7 @@ export async function processRoutes(app:FastifyInstance){
   const part=await r.file();if(!part)fail(400,'Selecione um documento.');const bytes=await part.toBuffer(),mime=await documentMime(bytes),name=path.basename(part.filename).slice(0,180),stored=token(),dir=path.join(uploadDir(),'processes');await mkdir(dir,{recursive:true,mode:0o700});await writeFile(path.join(dir,stored),bytes,{flag:'wx',mode:0o600});
   try{await transaction(async db=>{await actorLock(db,r);const current=await visible(db,a.id,p.id,true);if(closed.has(current.status)||!current.can_upload_documents||medical&&!current.can_clinical_documents)fail(409,'O estado ou acesso mudou.');let revision=1;if(q.replaces_id){const old=(await db.query('SELECT * FROM process_documents WHERE id=$1 AND process_id=$2 AND deleted_at IS NULL',[q.replaces_id,p.id])).rows[0];if(!old||old.medical&&!medical)fail(400,'A nova versão deve conservar a proteção do documento anterior.');revision=old.version+1;}await db.query('INSERT INTO process_documents(process_id,actor_id,stored_name,original_name,mime,size,medical,replaces_id,version) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',[p.id,a.id,stored,name,mime,bytes.length,medical,q.replaces_id??null,revision]);await event(db,a.id,p,'document_uploaded');});}catch(e){await unlink(path.join(dir,stored));throw e;}return {message:'Documento privado anexado.'};
  });
- app.get('/api/processes/documents/:id',async(r,reply)=>{const a=requireUser(r),file=(await pool.query('SELECT * FROM process_documents WHERE id=$1 AND deleted_at IS NULL',[idOf(r)])).rows[0];if(!file)fail(404,'Documento inexistente.');const p=await visible(pool,a.id,file.process_id);if(!p.can_documents||file.medical&&!p.can_clinical_documents)fail(404,'Documento inexistente ou sem acesso.');await audit(pool,a.id,'download','process_document_access',p.id,{document_id:file.id});return reply.type(file.mime).header('Content-Security-Policy',"default-src 'none'; sandbox").header('Content-Disposition',`attachment; filename*=UTF-8''${encodeURIComponent(file.original_name)}`).send(await readFile(path.join(uploadDir(),'processes',file.stored_name)));});
+ app.get('/api/processes/documents/:id',async(r,reply)=>{const a=requireUser(r),inline=(r.query as {inline?:string})?.inline==='1',file=(await pool.query('SELECT * FROM process_documents WHERE id=$1 AND deleted_at IS NULL',[idOf(r)])).rows[0];if(!file)fail(404,'Documento inexistente.');const p=await visible(pool,a.id,file.process_id);if(!p.can_documents||file.medical&&!p.can_clinical_documents)fail(404,'Documento inexistente ou sem acesso.');const canInline=inline&&(file.mime==='application/pdf'||file.mime.startsWith('image/'));await audit(pool,a.id,canInline?'view':'download','process_document_access',p.id,{document_id:file.id});return reply.type(file.mime).header('Content-Security-Policy',canInline?"default-src 'self' 'unsafe-inline'; frame-ancestors 'self'":"default-src 'none'; sandbox").header('Content-Disposition',`${canInline?'inline':'attachment'}; filename*=UTF-8''${encodeURIComponent(file.original_name)}`).send(await readFile(path.join(uploadDir(),'processes',file.stored_name)));});
  app.get('/api/processes/:id/pdf',async(r,reply)=>{
   const a=requireUser(r),p=publicProcess(await visible(pool,a.id,idOf(r)));
   const {doc,margin,drawSignature,finish}=createLetterheadPdf({

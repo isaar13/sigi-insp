@@ -207,6 +207,7 @@ export function PaginationBar({
  end,
  label='registos',
  singularLabel='registo',
+ sizes=[12,24,48],
  onPageChange,
  onPageSizeChange,
 }:{
@@ -218,6 +219,7 @@ export function PaginationBar({
  end:number;
  label?:string;
  singularLabel?:string;
+ sizes?:number[];
  onPageChange:(p:number)=>void;
  onPageSizeChange:(s:number)=>void;
 }){
@@ -233,9 +235,7 @@ export function PaginationBar({
   </p>
   <div className="pagination-controls">
    <select className="pagination-size" aria-label={`Itens por página: ${label}`} value={pageSize} onChange={e=>onPageSizeChange(Number(e.target.value))}>
-    <option value={12}>12 / pág.</option>
-    <option value={24}>24 / pág.</option>
-    <option value={48}>48 / pág.</option>
+    {sizes.map(s=><option key={s} value={s}>{s} / pág.</option>)}
    </select>
    <nav className="pagination-nav" aria-label={`Paginação de ${label}`}>
     <button type="button" className="pagination-btn" aria-label="Página anterior" title="Página anterior" disabled={page<=1} onClick={()=>onPageChange(page-1)}>

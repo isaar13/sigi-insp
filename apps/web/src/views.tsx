@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from 'react';
-import {Plus,Search,ArrowUpRight,Check,CarFront,Users,Clock3,CalendarDays,FileDown,Camera,AlertTriangle,ClipboardList} from 'lucide-react';
+import {Plus,Search,ArrowUpRight,Check,CarFront,Users,Clock3,CalendarDays,FileDown,Camera,AlertTriangle,ClipboardList,Building2,Settings,ShieldCheck} from 'lucide-react';
 import type {State,Booking,Vehicle,Driver,CurrentUser} from '../../../packages/shared/index.js';
 import {hasModule} from '../../../packages/shared/index.js';
 import {statuses,roleNames} from '../../../packages/shared/index.js';
@@ -8,6 +8,7 @@ import {Status,Empty,CarArt,SkeletonCards,CollectionControls,paginateItems,type 
 import type {Save} from './forms.js';
 import {DateField} from './date-time-field.js';
 import {UserAccounts} from './user-accounts.js';
+import {UnderlineTabs} from './page-layout.js';
 import {plural,pluralWord,documentAlerts,expiryText,vehicleState,vehicleNotices,shortDate} from './presentation.js';
 export interface ModalState {kind:string;maintenance?:{id:number;plate:string;type:string;next_revision:string|null};booking?:Booking;vehicle?:Vehicle;driver?:Driver;user?:CurrentUser&{active?:boolean}}
 export type Open=(modal:ModalState)=>void;
@@ -114,7 +115,102 @@ export function Operations({data,open,initialFilter}:{data:State;open:Open;initi
  {tab==='trips'?<Requests data={{...data,requests:data.requests.filter(r=>['approved','in_progress','completed'].includes(r.status))}} open={open} initialFilter={initialFilter}/>:<section className="panel"><div className="table-scroll"><table><thead><tr>{(tab==='maintenance'?['DATA','VIATURA','INTERVENÇÃO / OFICINA','ESTADO','FIM PREVISTO','CONCLUSÃO REAL','AÇÕES']:['DATA','VIATURA','LITROS','VALOR','QUILOMETRAGEM']).map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{(tab==='maintenance'?data.maintenance:data.fuel).map(row=><tr key={row.id}><td>{day(row.date)}</td><td>{row.plate}</td>{tab==='maintenance'?<><td>{row.type}<small>{row.workshop}</small></td><td>{row.completed_on?'Concluída':row.block_start&&new Date(row.block_start)>new Date()?'Agendada':'Em manutenção'}</td><td>{row.block_end?dateTime(row.block_end):'—'}</td><td>{row.completed_on?day(row.completed_on):'Por concluir'}{row.completion_notes&&<small>{row.completion_notes}</small>}</td><td>{!row.completed_on&&<button className="button secondary" aria-label={`Concluir manutenção de ${row.plate}`} onClick={()=>open({kind:'complete-maintenance',maintenance:row})}>Concluir manutenção</button>}</td></>:<><td>{row.litres} L</td><td>{money(row.amount)}</td><td>{row.odometer} km</td></>}</tr>)}</tbody></table>{!(tab==='maintenance'?data.maintenance:data.fuel).length&&<Empty title={tab==='maintenance'?'Sem manutenções registadas':'Sem abastecimentos registados'} text={tab==='maintenance'?'Use “Manutenção” para registar uma intervenção e o respetivo período de indisponibilidade.':'Use “Abastecimento” para registar litros, valor e quilometragem.'}/>}</div><p className="hint">São apresentados os últimos 300 registos. {tab==='fuel'?'Valores em escudos cabo-verdianos (CVE).':'Pode concluir antes do fim previsto. O bloqueio dessa manutenção é encerrado, preservando outros impedimentos da viatura.'}</p></section>}</>;
 }
 export function RequestDetails({booking}:{booking:Booking}){const [events,setEvents]=useState<any[]>([]),[error,setError]=useState(''),[loading,setLoading]=useState(true);useEffect(()=>{setLoading(true);api<any[]>(`/api/requests/${booking.id}/history`).then(setEvents).catch(e=>setError(e.message)).finally(()=>setLoading(false));},[booking.id]);return <><Status value={booking.status}/><dl className="details-list"><dt>Destino</dt><dd>{booking.destination}</dd><dt>Requerente / departamento</dt><dd>{booking.requester} · {booking.department||'Sem departamento'}</dd><dt>Saída e regresso previstos</dt><dd>{dateTime(booking.start)} → {dateTime(booking.end)}</dd><dt>Finalidade</dt><dd>{booking.purpose}</dd><dt>Ocupantes / motorista</dt><dd>{booking.passengers} · {booking.needs_driver?'Necessita motorista':'Não necessita motorista'}</dd><dt>Atribuição</dt><dd>{booking.vehicle||'Por atribuir'} · {booking.driver||'Sem motorista atribuído'}</dd>{booking.notes&&<><dt>Observações</dt><dd>{booking.notes}</dd></>}{booking.rejection_reason&&<><dt>Motivo da rejeição</dt><dd>{booking.rejection_reason}</dd></>}{booking.actual_start&&<><dt>Saída real</dt><dd>{dateTime(booking.actual_start)} · {booking.km_start} km · Combustível: {booking.fuel_start}%</dd><dt>Estado à saída</dt><dd>{booking.condition_start}</dd></>}{booking.actual_end&&<><dt>Regresso real</dt><dd>{dateTime(booking.actual_end)} · {booking.km_end} km · Combustível: {booking.fuel_end}%</dd><dt>Distância percorrida</dt><dd>{(booking.km_end||0)-(booking.km_start||0)} km</dd><dt>Ocorrências</dt><dd>{booking.incidents||'Sem ocorrências registadas.'}</dd></>}</dl><h3>Histórico do pedido</h3>{loading&&<SkeletonCards count={1} label="A carregar o histórico do pedido…"/>}{!loading&&!events.length&&!error&&<Empty title="Sem eventos no histórico" text="As alterações de estado deste pedido aparecerão aqui."/>}{error&&<p role="alert" className="inline-error">{error}</p>}{events.map(e=><div className="history-event" key={e.id}><Status value={e.status}/><p>{e.actor} · {dateTime(e.created_at)}</p>{e.reason&&<small>{e.reason}</small>}</div>)}</>;}
-export function Administration({data,save,open,busy}:{data:State;save:Save;open:Open;busy:boolean}){return <><UserAccounts data={data} open={open}/><div className="admin-grid"><section className="panel"><h2>Departamentos</h2>{data.departments.map(d=><div className="simple-row" key={d.id}>{d.name}</div>)}<form className="stack" onSubmit={e=>{e.preventDefault();const f=e.currentTarget;void save('/api/departments',{name:field(f,'name')}).then(ok=>{if(ok)f.reset();});}}><label>Novo departamento<input name="name" minLength={2} maxLength={100} required/></label><button className="button secondary" disabled={busy}>Adicionar departamento</button></form></section>{hasModule(data.user,'transport')&&data.settings&&<section className="panel"><h2>Configurações gerais</h2><form className="stack" onSubmit={e=>{e.preventDefault();const f=e.currentTarget;void save('/api/settings',{lead_hours:number(f,'lead_hours'),lead_time_enforced:field(f,'lead_time_enforced')==='yes',document_alert_days:number(f,'document_alert_days'),reminder_hours:number(f,'reminder_hours')},'PATCH');}}><label>Antecedência mínima (horas)<input type="number" name="lead_hours" defaultValue={data.settings!.lead_hours} min="24" max="720" required/></label><label className="checkbox-label setting-checkbox"><input type="checkbox" name="lead_time_enforced" value="yes" defaultChecked={data.settings!.lead_time_enforced!==false}/><span>Bloquear pedidos fora do prazo<small>Quando desligado, a antecedência gera um aviso e permite enviar o pedido.</small></span></label><label>Alertar documentos antes de (dias)<input type="number" name="document_alert_days" defaultValue={data.settings!.document_alert_days} min="1" max="365" required/></label><label>Lembrete antes da saída (horas)<input type="number" name="reminder_hours" defaultValue={data.settings!.reminder_hours} min="1" max="72" required/></label><button className="button primary" disabled={busy}>Guardar configurações</button></form></section>}</div></>;}
+export function Administration({data,save,open,busy,navigate}:{data:State;save:Save;open:Open;busy:boolean;navigate?:(page:string)=>void}){
+ const hasTransportSettings=hasModule(data.user,'transport')&&Boolean(data.settings);
+ const [tab,setTab]=useState<'users'|'departments'|'permissions'|'transport'>('users');
+ const [deptSearch,setDeptSearch]=useState('');
+ const filteredDepts=data.departments.filter(d=>!deptSearch.trim()||d.name.toLocaleLowerCase('pt').includes(deptSearch.trim().toLocaleLowerCase('pt')));
+ return <div className="stack" style={{gap:'14px'}}>
+  <div className="panel pl-compact-panel" style={{paddingTop:'6px',paddingBottom:'0'}}>
+   <UnderlineTabs<'users'|'departments'|'permissions'|'transport'>
+    ariaLabel="Secções de Administração"
+    activeKey={tab}
+    onChange={setTab}
+    items={[
+     {key:'users',label:'Contas e perfis',icon:<Users size={15}/>,count:data.users.length},
+     {key:'departments',label:'Departamentos',icon:<Building2 size={15}/>,count:data.departments.length},
+     {key:'permissions',label:'Vínculos e permissões',icon:<ShieldCheck size={15}/>},
+     ...(hasTransportSettings?[{key:'transport' as const,label:'Configurações de Transportes',icon:<Settings size={15}/>}]:[]),
+    ]}
+   />
+  </div>
+  {tab==='users'&&<UserAccounts data={data} open={open}/>}
+  {tab==='departments'&&(()=>{
+   const kindOf=(name:string)=>{
+    if(/^Serviço de /i.test(name))return 'Serviço';
+    if(/^Departamento de /i.test(name))return 'Departamento';
+    if(/^Laboratório/i.test(name))return 'Laboratório';
+    if(/^Gabinete/i.test(name))return 'Gabinete';
+    if(/Centro de Operações|Observatório|Gestão dos Resíduos/i.test(name))return 'Unidade técnica';
+    return 'Outro';
+   };
+   const userCount=(deptId:number)=>data.users.filter(u=>u.department_id===deptId).length;
+   const groups=['Serviço','Departamento','Laboratório','Gabinete','Unidade técnica','Outro'];
+   const grouped=groups.map(g=>({label:g,items:filteredDepts.filter(d=>kindOf(d.name)===g)})).filter(g=>g.items.length>0);
+   return <section className="panel pl-compact-panel">
+    <div className="section-heading" style={{flexWrap:'wrap',gap:'10px',marginBottom:'12px'}}>
+     <div>
+      <h2>Departamentos e unidades ({filteredDepts.length})</h2>
+      <p className="muted" style={{margin:'2px 0 0',fontSize:'13px'}}>Agrupados por tipo de unidade orgânica, com o número de contas associadas.</p>
+     </div>
+     <input type="search" value={deptSearch} onChange={e=>setDeptSearch(e.target.value)} placeholder="Pesquisar departamento…" style={{height:'38px',minWidth:'220px',maxWidth:'300px'}}/>
+    </div>
+    <form style={{display:'flex',gap:'10px',alignItems:'end',flexWrap:'wrap',marginBottom:'16px',padding:'12px 14px',background:'#f8fafc',border:'1px solid #e2e8f0',borderRadius:'10px'}} onSubmit={e=>{e.preventDefault();const f=e.currentTarget;void save('/api/departments',{name:field(f,'name')}).then(ok=>{if(ok)f.reset();});}}>
+     <label style={{flex:'1 1 280px',margin:0}}>Novo departamento ou unidade<input name="name" minLength={2} maxLength={100} required placeholder="Ex.: Departamento de …" style={{background:'#fff'}}/></label>
+     <button className="button primary" style={{height:'40px'}} disabled={busy}><Plus size={15}/> Adicionar</button>
+    </form>
+    <div style={{display:'flex',flexDirection:'column',gap:'16px'}}>
+     {grouped.map(group=><div key={group.label}>
+      <div style={{display:'flex',alignItems:'center',gap:'8px',marginBottom:'8px'}}>
+       <strong style={{fontSize:'12.5px',textTransform:'uppercase',letterSpacing:'0.04em',color:'#0F3A52'}}>{group.label}</strong>
+       <span style={{fontSize:'11px',fontWeight:600,padding:'1px 7px',borderRadius:'999px',background:'#e0edf5',color:'#0F3A52'}}>{group.items.length}</span>
+      </div>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(290px, 1fr))',gap:'8px'}}>
+       {group.items.map(d=>{const n=userCount(d.id);return <article key={d.id} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:'10px',padding:'10px 12px',background:'#fff',border:'1px solid #e2e8f0',borderRadius:'8px'}}>
+        <span style={{fontSize:'13px',color:'#0f172a',fontWeight:500,lineHeight:1.35}}>{d.name}</span>
+        <span style={{fontSize:'11.5px',fontWeight:600,whiteSpace:'nowrap',padding:'2px 8px',borderRadius:'999px',background:n>0?'#e0edf5':'#f1f5f9',color:n>0?'#0F3A52':'#64748b'}}>{n} {n===1?'conta':'contas'}</span>
+       </article>;})}
+      </div>
+     </div>)}
+    </div>
+    {!filteredDepts.length&&<Empty title="Sem departamentos encontrados" text="Ajuste a pesquisa acima ou adicione um novo departamento."/>}
+   </section>;
+  })()}
+  {tab==='permissions'&&<section className="panel pl-compact-panel">
+   <div className="section-heading" style={{marginBottom:'12px'}}>
+    <div>
+     <h2>Vínculos e permissões</h2>
+     <p className="muted" style={{margin:'2px 0 0',fontSize:'13px'}}>Acesso direto à gestão de vínculos institucionais, mandatos e permissões específicas de cada módulo.</p>
+    </div>
+   </div>
+   <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(280px, 1fr))',gap:'12px'}}>
+    {[
+     {page:'institutionaladmin',href:'/administracao/estrutura',title:'Estrutura e vínculos institucionais',desc:'Unidades orgânicas, vínculos com vigência e mandatos funcionais (Conselho, Fiscal Único, Auditoria).'},
+     {page:'tasksettings',href:'/tarefas/configuracao',title:'Permissões de Tarefas',desc:'Unidades orgânicas e acessos específicos do módulo de Gestão de Tarefas.'},
+     {page:'stocklocations',href:'/stocks/locais',title:'Acessos de Stocks por local',desc:'Gestão de armazéns, sublocais e permissões restritas por local de armazenamento.'},
+     {page:'processdashboard',href:'/gabinetes/gsa/expediente',title:'Expediente, Processos e Missões',desc:'Funções de protocolo, chefia, RH, documentação médica e autoridade (Conselho Diretivo).'},
+     {page:'procurementdashboard',href:'/saf/safgp/requisicoes',title:'Permissões de Requisições',desc:'Funções de validação, revisão administrativa/financeira, autorização e aquisição.'},
+     {page:'audit',href:'/auditoria',title:'Auditoria e registo de ações',desc:'Histórico rastreável das operações e alterações de acesso na plataforma.'},
+    ].map(card=><a key={card.page} href={card.href} className="institutional-card service-hub-card" style={{padding:'16px',textDecoration:'none'}} onClick={e=>{if(navigate){e.preventDefault();navigate(card.page);}}}>
+     <strong style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:'8px',fontSize:'14px'}}>{card.title} <ArrowUpRight size={15}/></strong>
+     <span style={{fontSize:'12.5px',color:'#475569'}}>{card.desc}</span>
+    </a>)}
+   </div>
+  </section>}
+  {tab==='transport'&&hasTransportSettings&&data.settings&&<section className="panel pl-compact-panel">
+   <div className="section-heading" style={{marginBottom:'12px'}}>
+    <div><h2>Configurações de Transportes</h2><p className="muted" style={{margin:'2px 0 0',fontSize:'13px'}}>Regras de antecedência, alertas de documentos e lembretes para pedidos de viatura.</p></div>
+   </div>
+   <form className="base-form-grid" style={{maxWidth:'640px'}} onSubmit={e=>{e.preventDefault();const f=e.currentTarget;void save('/api/settings',{lead_hours:number(f,'lead_hours'),lead_time_enforced:field(f,'lead_time_enforced')==='yes',document_alert_days:number(f,'document_alert_days'),reminder_hours:number(f,'reminder_hours')},'PATCH');}}>
+    <label>Antecedência mínima (horas)<input type="number" name="lead_hours" defaultValue={data.settings.lead_hours} min="24" max="720" required/></label>
+    <label>Alertar documentos antes de (dias)<input type="number" name="document_alert_days" defaultValue={data.settings.document_alert_days} min="1" max="365" required/></label>
+    <label>Lembrete antes da saída (horas)<input type="number" name="reminder_hours" defaultValue={data.settings.reminder_hours} min="1" max="72" required/></label>
+    <label className="checkbox-label setting-checkbox full"><input type="checkbox" name="lead_time_enforced" value="yes" defaultChecked={data.settings.lead_time_enforced!==false}/><span>Bloquear pedidos fora do prazo<small>Quando desligado, a antecedência gera um aviso e permite enviar o pedido.</small></span></label>
+    <div className="full" style={{display:'flex',justifyContent:'flex-end'}}><button className="button primary" disabled={busy}>Guardar configurações</button></div>
+   </form>
+  </section>}
+ </div>;
+}
 export function Reports({data}:{data:State}){const [filters,setFilters]=useState({from:localDate(new Date(Date.now()-30*86400000)),to:localDate(),vehicle_id:'',department_id:'',driver_id:''}),[result,setResult]=useState<any>(null),[loading,setLoading]=useState(false),[error,setError]=useState('');const params=new URLSearchParams(Object.entries(filters).filter(([,v])=>v));useEffect(()=>{let active=true;setLoading(true);setError('');api(`/api/reports?${params}`).then(r=>{if(active)setResult(r);}).catch(e=>{if(active){setError(e.message);setResult(null);}}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[JSON.stringify(filters)]);const control=(key:keyof typeof filters,value:string)=>setFilters({...filters,[key]:value});return <><section className="panel report-filters"><DateField label="De" name="from" value={filters.from} onChange={value=>control('from',value)}/><DateField label="Até" name="to" value={filters.to} onChange={value=>control('to',value)}/><label>Viatura<select value={filters.vehicle_id} onChange={e=>control('vehicle_id',e.target.value)}><option value="">Todas</option>{data.vehicles.map(v=><option key={v.id} value={v.id}>{v.plate}</option>)}</select></label><label>Departamento<select value={filters.department_id} onChange={e=>control('department_id',e.target.value)}><option value="">Todos</option>{data.departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label><label>Motorista<select value={filters.driver_id} onChange={e=>control('driver_id',e.target.value)}><option value="">Todos</option>{data.drivers.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label></section>{error&&<div className="inline-error" role="alert">{error}</div>}{loading&&<SkeletonCards label="A calcular os indicadores do relatório…"/>}{result&&!loading&&<><div className="stats">{[['Viagens concluídas',result.total.trips],['Quilómetros percorridos',result.total.km],['Manutenções registadas',result.total.maintenance_count]].map(([label,value])=><article className="stat" key={label}><span>{label}</span><div className="stat-number report-number">{value}</div></article>)}</div><section className="panel report-panel"><div className="section-heading"><h2>Indicadores por viatura</h2><div className="actions"><a className="button secondary" href={`/api/reports?${params}&format=pdf`}><FileDown size={16}/> PDF</a><a className="button secondary" href={`/api/reports?${params}&format=xlsx`}><FileDown size={16}/> Excel</a></div></div><div className="table-scroll"><table><thead><tr>{['VIATURA','VIAGENS','KM','LITROS','COMBUSTÍVEL','MANUTENÇÕES','UTILIZAÇÃO','L/100 KM (EST.)'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{result.vehicles.map((v:any)=><tr key={v.id}><td><strong>{v.plate}</strong><small>{v.name}</small></td><td>{v.trips}</td><td>{v.km}</td><td>{v.litres}</td><td>{money(v.fuel_cost)}</td><td>{v.maintenance_count}</td><td>{v.utilization}%</td><td>{v.litres_per_100km_estimate??'—'}</td></tr>)}</tbody></table></div><p className="report-note">{result.note}</p></section></>}</>;}
 export function Audit({data}:{data:State}){
  const [collectionView,setCollectionView]=useState<CollectionView>('cards'),[page,setPage]=useState(1),[pageSize,setPageSize]=useState(12);

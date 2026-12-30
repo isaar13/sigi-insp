@@ -242,22 +242,107 @@ export async function processRoutes(app:FastifyInstance){
  app.get('/api/processes/documents/:id',async(r,reply)=>{const a=requireUser(r),inline=(r.query as {inline?:string})?.inline==='1',file=(await pool.query('SELECT * FROM process_documents WHERE id=$1 AND deleted_at IS NULL',[idOf(r)])).rows[0];if(!file)fail(404,'Documento inexistente.');const p=await visible(pool,a.id,file.process_id);if(!p.can_documents||file.medical&&!p.can_clinical_documents)fail(404,'Documento inexistente ou sem acesso.');const canInline=inline&&(file.mime==='application/pdf'||file.mime.startsWith('image/'));await audit(pool,a.id,canInline?'view':'download','process_document_access',p.id,{document_id:file.id});return reply.type(file.mime).header('Content-Security-Policy',canInline?"default-src 'self' 'unsafe-inline'; frame-ancestors 'self'":"default-src 'none'; sandbox").header('Content-Disposition',`${canInline?'inline':'attachment'}; filename*=UTF-8''${encodeURIComponent(file.original_name)}`).send(await readFile(path.join(uploadDir(),'processes',file.stored_name)));});
  app.get('/api/processes/:id/pdf',async(r,reply)=>{
   const a=requireUser(r),p=publicProcess(await visible(pool,a.id,idOf(r)));
+  const isInternal=p.group==='leave'||p.group==='absence';
   const {doc,margin,drawSignature,finish}=createLetterheadPdf({
-   serviceSubtitle:p.responsible_department||p.department||'Secretariado e Assessoria',
+   serviceSubtitle:p.group==='leave'||p.group==='absence'?'Departamento de Gestão dos Recursos Humanos (DGRH)':(p.responsible_department||p.department||'Secretariado e Assessoria'),
    margin:54,
   });
   const year=new Date(p.created_at).toLocaleString('en-CA',{timeZone:'Atlantic/Cape_Verde',year:'numeric'});
   const date=formatLongDatePt(p.created_at);
   const contentWidth=doc.page.width-margin*2;
-  doc.font('Helvetica').fontSize(10.5).text('À',margin,doc.y).moveDown(0.4).font('Helvetica-Bold').text(p.recipient||'Instituição destinatária').moveDown(0.3).font('Helvetica').text('Praia');
-  doc.moveDown(2).font('Helvetica-Bold').fontSize(12).text(`PROCESSO Nº ${String(p.id).padStart(3,'0')}/INSP/${year}`,margin,doc.y,{width:contentWidth,align:'center',underline:true});
-  doc.moveDown(1.8).font('Helvetica-Bold').fontSize(10.5).text(`O Instituto Nacional de Saúde Pública, NIF ${INSP_NIF}, `,{width:contentWidth,align:'justify',lineGap:4,continued:true}).font('Helvetica').text(`solicita o tratamento do assunto «${p.subject}».`);
-  doc.moveDown(1.2).font('Helvetica').fontSize(10).text(p.can_private_content?(p.description||`Requer-se a tramitação do seguinte processo administrativo: ${p.subject}.`):`Requer-se a tramitação do processo administrativo: ${p.subject}.`,{width:contentWidth,align:'justify',lineGap:4});
-  doc.moveDown(1.2).font('Helvetica').fontSize(10).text(`Situação atual: ${processStates[p.status as keyof typeof processStates]}.`);
-  doc.moveDown(2).text(`Instituto Nacional de Saúde Pública na Praia, ${date}.`,{width:contentWidth,align:'left'});
-  drawSignature('A Responsável do Serviço',p.applicant_name||'','C/C: Gabinete do Presidente do INSP');
+  const fmtPt=(v?:string|null)=>{
+   if(!v)return '—';
+   const s=String(v).slice(0,10);
+   const m=s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+   return m?`${m[3]}/${m[2]}/${m[1]}`:s;
+  };
+  if(isInternal){
+   const docTitle=p.group==='leave'?'REGISTO DE FÉRIAS':'COMUNICAÇÃO DE AUSÊNCIA';
+   doc.font('Helvetica-Bold').fontSize(13).fillColor('#123E55').text(docTitle,margin,doc.y,{width:contentWidth,align:'center'});
+   doc.moveDown(0.25).font('Helvetica').fontSize(10).fillColor('#475569').text(`Protocolo: ${p.code}`,margin,doc.y,{width:contentWidth,align:'center'});
+   doc.moveDown(1.2);
+
+   // Bloco de identificação institucional
+   const boxX=margin,boxY=doc.y,boxW=contentWidth;
+   const periodText=p.start_date&&p.end_date?`${fmtPt(p.start_date)} a ${fmtPt(p.end_date)}`:'Não indicado';
+   const typeLabel=p.can_private_content?(p.type_name||p.subject):'Comunicação de ausência (conteúdo reservado)';
+   const fields:[string,string][]=[
+    ['Colaborador(a)',p.applicant_name||p.owner||'—'],
+    ['Departamento / Serviço',p.department||'—'],
+    ['Tipo de pedido',typeLabel],
+    ['Período',periodText],
+    ['Data de registo',fmtPt(p.created_at)],
+    ['Estado atual',processStates[p.status as keyof typeof processStates]||p.status],
+   ];
+   const rowH=20;
+   const boxH=fields.length*rowH+16;
+   doc.save().roundedRect(boxX,boxY,boxW,boxH,4).fillAndStroke('#F1F6FA','#D5DFE8').restore();
+   let fy=boxY+10;
+   for(const [label,val] of fields){
+    doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#123E55').text(`${label}:`,boxX+12,fy,{width:155,continued:false});
+    doc.font('Helvetica').fontSize(9.5).fillColor('#0F172A').text(String(val),boxX+172,fy,{width:boxW-184});
+    fy+=rowH;
+   }
+   doc.y=boxY+boxH+16;
+
+   // Descrição / Observações (respeitando proteção de dados clínicos)
+   doc.font('Helvetica-Bold').fontSize(10.5).fillColor('#123E55').text('Observações / Fundamentação',margin,doc.y);
+   doc.moveDown(0.35);
+   if(p.can_private_content){
+    doc.font('Helvetica').fontSize(9.5).fillColor('#1E293B').text(p.description||'Sem observações adicionais.',margin,doc.y,{width:contentWidth,align:'justify',lineGap:3});
+   }else{
+    doc.font('Helvetica-Oblique').fontSize(9.5).fillColor('#64748B').text('O conteúdo detalhado e os documentos clínicos deste processo são de acesso reservado para proteção de dados pessoais e de saúde.',margin,doc.y,{width:contentWidth,lineGap:3});
+   }
+   doc.moveDown(1.1);
+
+   // Resumo da tramitação
+   const events=(await pool.query(
+    `SELECT e.action,e.created_at,u.name actor_name
+     FROM process_events e
+     LEFT JOIN users u ON u.id=e.actor_id
+     WHERE e.process_id=$1
+     ORDER BY e.id ASC`,
+    [p.id],
+   )).rows;
+   const actionLabels:Record<string,string>={
+    created:'Rascunho criado',
+    updated:'Processo atualizado',
+    submitted:'Submetido',
+    advance:'Etapa concluída / avançada',
+    approved:'Aprovado',
+    rejected:'Rejeitado',
+    returned:'Devolvido para correção',
+    clarification:'Pedido de esclarecimentos',
+    cancelled:'Cancelado',
+    archived:'Arquivado',
+    document_status:'Situação documental atualizada',
+   };
+   if(events.length>0){
+    doc.font('Helvetica-Bold').fontSize(10.5).fillColor('#123E55').text('Histórico de tramitação',margin,doc.y);
+    doc.moveDown(0.35);
+    for(const ev of events){
+     const dt=new Date(ev.created_at).toLocaleString('pt-PT',{timeZone:'Atlantic/Cape_Verde',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+     const actLabel=actionLabels[ev.action]||ev.action;
+     doc.font('Helvetica-Bold').fontSize(9).fillColor('#0F172A').text(`• ${actLabel}`,margin+4,doc.y,{continued:true});
+     doc.font('Helvetica').fontSize(9).fillColor('#475569').text(` — ${ev.actor_name||'Sistema'} (${dt})`);
+     doc.moveDown(0.2);
+    }
+   }
+
+   doc.moveDown(1.4).font('Helvetica').fontSize(9.5).fillColor('#334155').text(`Instituto Nacional de Saúde Pública na Praia, ${date}.`,margin,doc.y,{width:contentWidth,align:'left'});
+   drawSignature('O(A) Requerente / Colaborador(a)',p.applicant_name||p.owner||'','C/C: Departamento de Gestão dos Recursos Humanos (DGRH)');
+  }else{
+   doc.font('Helvetica').fontSize(10.5).text('À',margin,doc.y).moveDown(0.4).font('Helvetica-Bold').text(p.recipient||'Instituição destinatária').moveDown(0.3).font('Helvetica').text('Praia');
+   doc.moveDown(2).font('Helvetica-Bold').fontSize(12).text(`PROCESSO Nº ${String(p.id).padStart(3,'0')}/INSP/${year}`,margin,doc.y,{width:contentWidth,align:'center',underline:true});
+   doc.moveDown(1.8).font('Helvetica-Bold').fontSize(10.5).text(`O Instituto Nacional de Saúde Pública, NIF ${INSP_NIF}, `,{width:contentWidth,align:'justify',lineGap:4,continued:true}).font('Helvetica').text(`solicita o tratamento do assunto «${p.subject}».`);
+   doc.moveDown(1.2).font('Helvetica').fontSize(10).text(p.can_private_content?(p.description||`Requer-se a tramitação do seguinte processo administrativo: ${p.subject}.`):`Requer-se a tramitação do processo administrativo: ${p.subject}.`,{width:contentWidth,align:'justify',lineGap:4});
+   doc.moveDown(1.2).font('Helvetica').fontSize(10).text(`Situação atual: ${processStates[p.status as keyof typeof processStates]}.`);
+   doc.moveDown(2).text(`Instituto Nacional de Saúde Pública na Praia, ${date}.`,{width:contentWidth,align:'left'});
+   drawSignature('O(A) Requerente / Responsável',p.applicant_name||'','C/C: Gabinete do Presidente do INSP');
+  }
   await audit(pool,a.id,'pdf','process_access',p.id,{});
-  return reply.type('application/pdf').header('Content-Disposition',`attachment; filename="${p.code}.pdf"`).send(await finish());
+  const inline=(r.query as {inline?:string})?.inline==='1';
+  return reply.type('application/pdf').header('Content-Security-Policy',inline?"default-src 'self' 'unsafe-inline'; frame-ancestors 'self'":"default-src 'none'; sandbox").header('Content-Disposition',`${inline?'inline':'attachment'}; filename="${p.code}.pdf"`).send(await finish());
  });
  app.get('/api/processes/export/leave',async(r,reply)=>{const a=requireUser(r),gs=await grants(pool,a.id);if(!gs.some(g=>g.role==='hr'))fail(403,'Mapa de férias reservado aos Recursos Humanos.');const rows=(await pool.query(`${select} WHERE EXISTS(SELECT 1 FROM leave_records l WHERE l.process_id=p.id AND l.active) ORDER BY p.start_date,p.id`)).rows.filter(p=>scoped(gs,'hr',p));const cell=(s:any)=>'"'+String(s??'').replace(/^[=+@-]/,"'").replaceAll('"','""')+'"';return reply.type('text/csv; charset=utf-8').header('Content-Disposition','attachment; filename="mapa-ferias.csv"').send('\uFEFF'+[['Protocolo','Requerente','Serviço','Início','Fim','Dias'],...rows.map(p=>[p.code,p.applicant_name,p.department,p.start_date.split('-').reverse().join('/'),p.end_date.split('-').reverse().join('/'),Object.values(p.leave_days).reduce((n:any,x:any)=>n+x,0)])].map(row=>row.map(cell).join(';')).join('\r\n'));});
 }

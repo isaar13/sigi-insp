@@ -6,6 +6,7 @@ import {unitKinds,institutionalRecordTypes,moduleGovernance,workspaceCatalog,wor
 import {api,ApiError,field,localDate,day,dateTime,money} from './api.js';
 import {ActionIconButton,ActionRow,Empty,Dialog,BaseFormModal,PaginationBar,ViewSwitcher,usePersistentView} from './ui.js';
 import {EmptyState,FilterBar,StatStrip,UnderlineTabs} from './page-layout.js';
+import {InstitutionalPermissionsPanel} from './institutional-permissions.js';
 import {InstitutionalReviewPanel} from './institutional-review.js';
 import {WorkspaceCockpit,type WorkspaceOperationsData} from './institutional-cockpit.js';
 import {taskStatuses,type TaskDetail,type TaskRecord,type TaskWorkspace} from '../../../packages/shared/tasks.js';
@@ -287,7 +288,7 @@ export function InstitutionalArea({code,data,navigate}:{code:WorkspaceCode;data:
  </section></div>;
 }
 export function InstitutionalAdministration({data,onChange}:{data:State;onChange:()=>Promise<unknown>}){
- const [config,setConfig]=useState<any>(null),[mandates,setMandates]=useState<any[]>([]),[tab,setTab]=useState<'units'|'memberships'|'mandates'|'overview'>('memberships'),[unitSearch,setUnitSearch]=useState(''),[memberSearch,setMemberSearch]=useState(''),[newMemberOpen,setNewMemberOpen]=useState(false),[newMandateOpen,setNewMandateOpen]=useState(false),[revokingMandate,setRevokingMandate]=useState<any>(null),[mandateReason,setMandateReason]=useState(''),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[editing,setEditing]=useState<any>(null),[revoking,setRevoking]=useState<any>(null),[revocationReason,setRevocationReason]=useState('');
+ const [config,setConfig]=useState<any>(null),[mandates,setMandates]=useState<any[]>([]),[tab,setTab]=useState<'units'|'memberships'|'permissions'|'mandates'|'overview'>('memberships'),[permCount,setPermCount]=useState<number|undefined>(undefined),[unitSearch,setUnitSearch]=useState(''),[memberSearch,setMemberSearch]=useState(''),[newMemberOpen,setNewMemberOpen]=useState(false),[newMandateOpen,setNewMandateOpen]=useState(false),[revokingMandate,setRevokingMandate]=useState<any>(null),[mandateReason,setMandateReason]=useState(''),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[editing,setEditing]=useState<any>(null),[revoking,setRevoking]=useState<any>(null),[revocationReason,setRevocationReason]=useState('');
  async function load(){const [cfg,m]=await Promise.all([api('/api/institutional/configuration'),api<{mandates:any[]}>('/api/institutional/mandates').catch(()=>({mandates:[]}))]);setConfig(cfg);setMandates(m.mandates);}
  useEffect(()=>{void load().catch(e=>setError(e.message));},[]);
  async function mutate(path:string,body:unknown={},method='POST'){setBusy(true);setError('');setMessage('');try{const result=await api(path,body,method);await load();await onChange();setMessage(result.message);return true;}catch(e){setError((e as Error).message);return false;}finally{setBusy(false);}}
@@ -305,7 +306,7 @@ export function InstitutionalAdministration({data,onChange}:{data:State;onChange
   {message&&<div className="panel" role="status" style={{borderColor:'#bbf7d0',background:'#f0fdf4',color:'#166534',padding:'10px 14px',margin:0}}>{message}</div>}
   <section className="panel pl-compact-panel">
    <div className="section-heading" style={{flexWrap:'wrap',gap:'10px',marginBottom:'10px'}}>
-    <p className="muted" style={{margin:0,fontSize:'13px'}}>Unidades orgânicas, vínculos com vigência e mandatos funcionais. Os vínculos não atribuem competências de aprovação.</p>
+    <p className="muted" style={{margin:0,fontSize:'13px'}}>Unidades orgânicas, vínculos institucionais, mandatos funcionais e permissões operacionais (RH, aprovações e protocolo) num só local.</p>
     <button className="button secondary" style={{padding:'8px 12px',fontSize:'12px'}} disabled={busy} onClick={()=>void mutate('/api/institutional/initialize')}>Preparar todas as áreas do organograma</button>
    </div>
    <StatStrip ariaLabel="Resumo da estrutura institucional" items={[
@@ -314,18 +315,21 @@ export function InstitutionalAdministration({data,onChange}:{data:State;onChange
     {label:'Vínculos vigentes',value:activeMembers,accent:activeMembers>0},
     {label:'Mandatos ativos',value:activeMandates,accent:activeMandates>0},
    ]}/>
-   <UnderlineTabs<'memberships'|'units'|'mandates'|'overview'>
+   <UnderlineTabs<'memberships'|'permissions'|'units'|'mandates'|'overview'>
     ariaLabel="Secções de estrutura e vínculos"
     activeKey={tab}
     onChange={setTab}
     items={[
      {key:'memberships',label:'Vínculos institucionais',count:config.memberships.length},
+     {key:'permissions',label:'Permissões e RH',count:permCount},
      {key:'units',label:'Unidades orgânicas',count:config.units.length},
      {key:'mandates',label:'Mandatos funcionais',count:mandates.length},
      {key:'overview',label:'Áreas e revisão',count:config.workspaces.length},
     ]}
    />
   </section>
+
+  {tab==='permissions'&&<InstitutionalPermissionsPanel onCountChange={setPermCount}/>}
 
   {tab==='memberships'&&<section className="panel pl-compact-panel">
    <div className="section-heading" style={{flexWrap:'wrap',gap:'10px',marginBottom:'12px'}}>

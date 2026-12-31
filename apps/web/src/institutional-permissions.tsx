@@ -111,43 +111,44 @@ export function InstitutionalPermissionsPanel({
 
   return (
     <section className="panel pl-compact-panel">
-      <div className="section-heading" style={{flexWrap: 'wrap', gap: '10px', marginBottom: '12px'}}>
-        <div>
-          <h2 style={{display: 'flex', alignItems: 'center', gap: 8}}>
+      <div style={{display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', marginBottom: '12px'}}>
+        <div style={{minWidth: '240px', flex: '1 1 320px'}}>
+          <h2 style={{display: 'flex', alignItems: 'center', gap: 8, margin: 0}}>
             <ShieldCheck size={18}/> Permissões de processo ({filtered.length})
           </h2>
-          <p className="muted" style={{margin: '2px 0 0', fontSize: '12.5px'}}>
+          <p className="muted" style={{margin: '3px 0 0', fontSize: '12.5px'}}>
             Controla quem pode aceder a <strong>RH (DGRH)</strong>, aprovar férias/ausências, tratar pedidos e consultar documentação reservada.
           </p>
         </div>
-        <div className="actions" style={{flexWrap: 'wrap', gap: '8px'}}>
-          <input
-            type="search"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Pesquisar utilizador ou perfil…"
-            style={{height: '38px', minWidth: '210px'}}
-          />
-          <select
-            value={roleFilter}
-            onChange={e => setRoleFilter(e.target.value)}
-            aria-label="Filtrar por permissão"
-            style={{height: '38px', minWidth: '180px'}}
-          >
-            <option value="">Todas as permissões</option>
-            {Object.entries(processRoles).map(([k, label]) => (
-              <option key={k} value={k}>{label}</option>
-            ))}
-          </select>
-          <button
-            type="button"
-            className="button primary"
-            style={{padding: '8px 14px', fontSize: '12.5px'}}
-            onClick={() => { setError(''); setMessage(''); setCreateOpen(true); }}
-          >
-            <Plus size={15}/> Atribuir permissão
-          </button>
-        </div>
+        <button
+          type="button"
+          className="button primary"
+          style={{padding: '9px 14px', fontSize: '12.5px', whiteSpace: 'nowrap', flexShrink: 0}}
+          onClick={() => { setError(''); setMessage(''); setCreateOpen(true); }}
+        >
+          <Plus size={15}/> Atribuir permissão
+        </button>
+      </div>
+
+      <div style={{display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px', marginBottom: '14px'}}>
+        <input
+          type="search"
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          placeholder="Pesquisar utilizador ou perfil…"
+          style={{height: '38px', padding: '0 12px', flex: '1 1 260px', maxWidth: '380px', boxSizing: 'border-box'}}
+        />
+        <select
+          value={roleFilter}
+          onChange={e => setRoleFilter(e.target.value)}
+          aria-label="Filtrar por permissão"
+          style={{height: '38px', padding: '0 12px', lineHeight: '38px', flex: '0 1 260px', minWidth: '210px', boxSizing: 'border-box'}}
+        >
+          <option value="">Todas as permissões</option>
+          {Object.entries(processRoles).map(([k, label]) => (
+            <option key={k} value={k}>{label}</option>
+          ))}
+        </select>
       </div>
 
       {error && <div style={{marginBottom: 12}}><InlineAlert tone="error" message={error}/></div>}

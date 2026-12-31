@@ -321,7 +321,7 @@ export function InstitutionalAdministration({data,onChange}:{data:State;onChange
     onChange={setTab}
     items={[
      {key:'memberships',label:'Vínculos institucionais',count:config.memberships.length},
-     {key:'permissions',label:'Permissões e RH',count:permCount},
+     {key:'permissions',label:'Permissões',count:permCount},
      {key:'units',label:'Unidades orgânicas',count:config.units.length},
      {key:'mandates',label:'Mandatos funcionais',count:mandates.length},
      {key:'overview',label:'Áreas e revisão',count:config.workspaces.length},
@@ -329,7 +329,7 @@ export function InstitutionalAdministration({data,onChange}:{data:State;onChange
    />
   </section>
 
-  {tab==='permissions'&&<InstitutionalPermissionsPanel onCountChange={setPermCount}/>}
+  {tab==='permissions'&&<InstitutionalPermissionsPanel data={data} onRefresh={onChange} onCountChange={setPermCount}/>}
 
   {tab==='memberships'&&<section className="panel pl-compact-panel">
    <div className="section-heading" style={{flexWrap:'wrap',gap:'10px',marginBottom:'12px'}}>

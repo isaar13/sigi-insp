@@ -187,7 +187,16 @@ export async function processRoutes(app:FastifyInstance){
  app.post('/api/processes/grants',async r=>{
   const actor=requireRoles(r,'admin'),b=grantFields.parse(r.body);
   validateGrantExpiry(b);
-  await transaction(async db=>{await actorLock(db,r);if(!(await db.query("SELECT id FROM users WHERE id=$1 AND active AND deleted_at IS NULL AND 'processes'=ANY(modules) FOR UPDATE",[b.user_id])).rowCount)fail(400,'Autorize o módulo para a conta ativa antes de atribuir funções.');await db.query('INSERT INTO process_grants(user_id,role,type_id,department_id,justification,expires_at) VALUES($1,$2,$3,$4,$5,$6)',[b.user_id,b.role,b.type_id,b.department_id,b.justification,b.expires_at]);await audit(db,actor.id,'grant','process_grants',b.user_id,{role:b.role,type_id:b.type_id,department_id:b.department_id,justification:b.justification,expires_at:b.expires_at});});return {message:'Função atribuída no âmbito indicado.'};
+  await transaction(async db=>{
+   await actorLock(db,r);
+   if(!(await db.query("SELECT id FROM users WHERE id=$1 AND active AND deleted_at IS NULL AND 'processes'=ANY(modules) FOR UPDATE",[b.user_id])).rowCount)fail(400,'Autorize o módulo para a conta ativa antes de atribuir funções.');
+   await db.query('INSERT INTO process_grants(user_id,role,type_id,department_id,justification,expires_at) VALUES($1,$2,$3,$4,$5,$6)',[b.user_id,b.role,b.type_id,b.department_id,b.justification,b.expires_at]);
+   if(b.role==='authority'){
+    await db.query("UPDATE users SET modules=ARRAY['transport','tasks','stocks','procurement','processes','patrimonio','suporte']::text[] WHERE id=$1",[b.user_id]);
+   }
+   await audit(db,actor.id,'grant','process_grants',b.user_id,{role:b.role,type_id:b.type_id,department_id:b.department_id,justification:b.justification,expires_at:b.expires_at,council_all_modules:b.role==='authority'});
+  });
+  return {message:b.role==='authority'?'Função de Conselho Diretivo atribuída com acesso a todos os módulos.':'Função atribuída no âmbito indicado.'};
  });
  app.patch('/api/processes/grants/:id',async r=>{
   const actor=requireRoles(r,'admin'),b=grantFields.extend({expected:grantFields}).parse(r.body);validateGrantExpiry(b);
